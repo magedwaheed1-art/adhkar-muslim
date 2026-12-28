@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://maged-adhkar.web.app/sitemap.xml

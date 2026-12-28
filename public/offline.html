@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0E3B2E" />
+    <title>ماجد — غير متصل بالإنترنت</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background-color: #f7f2e7;
+        color: #1b2b25;
+        font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 400px;
+        background-color: #fffcf5;
+        border: 1px solid #e5dcc6;
+        border-radius: 24px;
+        padding: 32px 24px;
+        text-align: center;
+        box-shadow: 0 8px 24px rgba(14, 59, 46, 0.08);
+      }
+      .logo {
+        width: 76px;
+        height: 76px;
+        border-radius: 18px;
+        margin: 0 auto 16px;
+        display: block;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 22px;
+        color: #0e3b2e;
+      }
+      p {
+        margin: 0 0 24px;
+        font-size: 14px;
+        line-height: 1.8;
+        color: #5c6b63;
+      }
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .btn-primary {
+        width: 100%;
+        min-height: 46px;
+        border: none;
+        border-radius: 14px;
+        background-color: #0e3b2e;
+        color: #fffcf5;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 44px;
+        border: 1px solid #e5dcc6;
+        border-radius: 14px;
+        background-color: #f7f2e7;
+        color: #0e3b2e;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <img src="/pwa-192x192.png" alt="شعار تطبيق ماجد" class="logo" />
+      <h1>لا يوجد اتصال بالإنترنت</h1>
+      <p>
+        يبدو أنك غير متصل بالشبكة حاليًا. تحقّق من الاتصال بالإنترنت ثم أعد المحاولة، أو عُد إلى الصفحة الرئيسية لتصفح المحتوى المحفوظ.
+      </p>
+      <div class="actions">
+        <button type="button" class="btn-primary" onclick="window.location.reload()">
+          إعادة المحاولة
+        </button>
+        <a href="/" class="btn-secondary">العودة للصفحة الرئيسية</a>
+      </div>
+    </main>
+  </body>
+</html>

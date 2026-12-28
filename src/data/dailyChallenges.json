@@ -1,0 +1,275 @@
+[
+  {
+    "id": "ch-1",
+    "title": "اقرأ سورة الملك قبل النوم",
+    "description": "واظب اليوم على قراءة سورة الملك (٣٠ آية) فإنها المنجية من عذاب القبر وشفيعة لصاحبها.",
+    "targetText": "سورة الملك كاملة (ص ٥٦٢)",
+    "category": "quran",
+    "actionRoute": "mushaf",
+    "actionLabel": "فتح سورة الملك",
+    "actionPage": 562
+  },
+  {
+    "id": "ch-2",
+    "title": "سبحان الله وبحمده ١٠٠ مرة",
+    "description": "قال رسول الله ﷺ: من قال سبحان الله وبحمده في يوم مائة مرة حُطّت خطاياه وإن كانت مثل زبد البحر.",
+    "targetText": "١٠٠ تسبيحة",
+    "category": "dhikr",
+    "actionRoute": "tasbih",
+    "actionLabel": "فتح السبحة"
+  },
+  {
+    "id": "ch-3",
+    "title": "استغفر الله العظيم ١٠٠ مرة",
+    "description": "خصص دقائق هادئة اليوم للاستغفار والتوبة الصادقة وتفريج الهموم وفتح أبواب الرزق.",
+    "targetText": "١٠٠ استغفار",
+    "category": "dhikr",
+    "actionRoute": "tasbih",
+    "actionLabel": "فتح السبحة"
+  },
+  {
+    "id": "ch-4",
+    "title": "الصلاة على النبي ﷺ ١٠٠ مرة",
+    "description": "أكثر اليوم من الصلاة على النبي محمد ﷺ، فمن صلى عليه صلاة صلى الله عليه بها عشرًا.",
+    "targetText": "١٠٠ صلاة على النبي",
+    "category": "dhikr",
+    "actionRoute": "tasbih",
+    "actionLabel": "فتح السبحة"
+  },
+  {
+    "id": "ch-5",
+    "title": "اقرأ سورة الإخلاص ١٠ مرات",
+    "description": "من قرأ «قل هو الله أحد» عشر مرات بنى الله له بيتًا في الجنة.",
+    "targetText": "سورة الإخلاص (ص ٦٠٤)",
+    "category": "quran",
+    "actionRoute": "mushaf",
+    "actionLabel": "فتح المصحف",
+    "actionPage": 604
+  },
+  {
+    "id": "ch-6",
+    "title": "أذكار الصباح والمساء كاملة",
+    "description": "حصّن نفسك اليوم بقراءة أذكار الصباح في وقتها وأذكار المساء عند العصر أو بعد المغرب.",
+    "targetText": "الصباح + المساء",
+    "category": "sunnah",
+    "actionRoute": "adhkar",
+    "actionLabel": "فتح الأذكار",
+    "adhkarCat": 1001
+  },
+  {
+    "id": "ch-7",
+    "title": "اقرأ سورة يس",
+    "description": "اجعل لك وردًا مباركًا اليوم بقراءة سورة يس بتدبر وخشوع.",
+    "targetText": "سورة يس (ص ٤٤٠)",
+    "category": "quran",
+    "actionRoute": "mushaf",
+    "actionLabel": "فتح سورة يس",
+    "actionPage": 440
+  },
+  {
+    "id": "ch-8",
+    "title": "لا إله إلا الله وحده لا شريك له ١٠٠ مرة",
+    "description": "من قالها في يوم مائة مرة كانت له عدل عشر رقاب وكُتبت له مائة حسنة ومُحيت عنه مائة سيئة.",
+    "targetText": "١٠٠ تهليلة",
+    "category": "dhikr",
+    "actionRoute": "tasbih",
+    "actionLabel": "فتح السبحة"
+  },
+  {
+    "id": "ch-9",
+    "title": "صلِّ ركعتي الضحى",
+    "description": "صلاة الأوابين تُجزئ عن صدقة كل مفصل من مفاصل الجسم (٣٦٠ صدقة).",
+    "targetText": "ركعتان في وقت الضحى",
+    "category": "prayer"
+  },
+  {
+    "id": "ch-10",
+    "title": "تصدّق اليوم ولو بالقليل",
+    "description": "الصدقة تطفئ الخطيئة كما يطفئ الماء النار — ولو بشق تمرة أو إطعام عابر أو مساعدة محتاج.",
+    "targetText": "صدقة جارية أو يومية",
+    "category": "charity"
+  },
+  {
+    "id": "ch-11",
+    "title": "اقرأ سورة الواقعة",
+    "description": "تأمل آيات القدرة والبعث والجزاء في سورة الواقعة واجعلها في وردك اليوم.",
+    "targetText": "سورة الواقعة (ص ٥٣٤)",
+    "category": "quran",
+    "actionRoute": "mushaf",
+    "actionLabel": "فتح سورة الواقعة",
+    "actionPage": 534
+  },
+  {
+    "id": "ch-12",
+    "title": "لا حول ولا قوة إلا بالله ١٠٠ مرة",
+    "description": "كنز من كنوز الجنة ووسيلة عظيمة للتوكل على الله وطلب العون في كل أمر.",
+    "targetText": "١٠٠ مرة",
+    "category": "dhikr",
+    "actionRoute": "tasbih",
+    "actionLabel": "فتح السبحة"
+  },
+  {
+    "id": "ch-13",
+    "title": "بر الوالدين وصلة الرحم",
+    "description": "اتصل بوالديك أو أحد أقاربك اليوم وأدخل السرور على قلبه بكلمة طيبة ودعاء صادق.",
+    "targetText": "رسالة أو اتصال ودي",
+    "category": "charity",
+    "actionRoute": "duas",
+    "actionLabel": "أدعية الوالدين"
+  },
+  {
+    "id": "ch-14",
+    "title": "اقرأ آخر آيتين من سورة البقرة",
+    "description": "من قرأ الآيتين من آخر سورة البقرة في ليلة كفتاه من كل شر وسوء.",
+    "targetText": "سورة البقرة (ص ٤٩)",
+    "category": "quran",
+    "actionRoute": "mushaf",
+    "actionLabel": "فتح الصفحة ٤٩",
+    "actionPage": 49
+  },
+  {
+    "id": "ch-15",
+    "title": "اقرأ ٤ صفحات من المصحف بتدبر",
+    "description": "الاستمرار على ٤ صفحات يوميًا (وجهان بعد كل صلاة تقريبًا) يختم القرآن في نحو شهر.",
+    "targetText": "٤ صفحات اليوم",
+    "category": "quran",
+    "actionRoute": "mushaf",
+    "actionLabel": "فتح المصحف"
+  },
+  {
+    "id": "ch-16",
+    "title": "سبحان الله والحمد لله والله أكبر ٣٣ مرة",
+    "description": "الباقيات الصالحات عقب كل صلاة مكتوبة سبب للمغفرة وعلو الدرجات.",
+    "targetText": "٣٣ تسبيحة وتحميدة وتكبيرة",
+    "category": "dhikr",
+    "actionRoute": "tasbih",
+    "actionLabel": "فتح السبحة"
+  },
+  {
+    "id": "ch-17",
+    "title": "اقرأ سورة السجدة",
+    "description": "اقرأ سورة السجدة اليوم بتدبر، فقد كان النبي ﷺ لا ينام حتى يقرأها مع سورة الملك.",
+    "targetText": "سورة السجدة (ص ٤١٥)",
+    "category": "quran",
+    "actionRoute": "mushaf",
+    "actionLabel": "فتح سورة السجدة",
+    "actionPage": 415
+  },
+  {
+    "id": "ch-18",
+    "title": "صلاة الوتر قبل النوم",
+    "description": "اختم يومك بصلاة الوتر ولو بركعة واحدة، وألحّ على الله بالدعاء في آخرها.",
+    "targetText": "ركعة أو ٣ ركعات وتر",
+    "category": "prayer"
+  },
+  {
+    "id": "ch-19",
+    "title": "حافظ على السنن الرواتب اليوم",
+    "description": "من صلى اثنتي عشرة ركعة في يوم وليلة غير الفريضة بُني له بيت في الجنة.",
+    "targetText": "١٢ ركعة سنة",
+    "category": "prayer"
+  },
+  {
+    "id": "ch-20",
+    "title": "ادعُ لثلاثة من أحبابك بظهر الغيب",
+    "description": "من دعا لأخيه بظهر الغيب قال الملك الموكل به: آمين ولك بمثل.",
+    "targetText": "٣ دعوات صادقة",
+    "category": "sunnah",
+    "actionRoute": "duas",
+    "actionLabel": "فتح الأدعية"
+  },
+  {
+    "id": "ch-21",
+    "title": "اقرأ سورة الكهف",
+    "description": "تلاوة سورة الكهف نور ما بين الجمعتين وعصمة من فتنة الدجال.",
+    "targetText": "سورة الكهف (ص ٢٩٣)",
+    "category": "quran",
+    "actionRoute": "mushaf",
+    "actionLabel": "فتح سورة الكهف",
+    "actionPage": 293
+  },
+  {
+    "id": "ch-22",
+    "title": "اقرأ آية الكرسي بعد كل صلاة",
+    "description": "من قرأ آية الكرسي دبر كل صلاة مكتوبة لم يمنعه من دخول الجنة إلا أن يموت.",
+    "targetText": "٥ مرات اليوم (ص ٤٢)",
+    "category": "quran",
+    "actionRoute": "mushaf",
+    "actionLabel": "فتح آية الكرسي",
+    "actionPage": 42
+  },
+  {
+    "id": "ch-23",
+    "title": "سيد الاستغفار صباحًا ومساءً",
+    "description": "من قاله موقنًا به حين يمسي أو يصبح فمات من يومه أو ليلته دخل الجنة.",
+    "targetText": "مرة صباحًا ومرة مساءً",
+    "category": "sunnah",
+    "actionRoute": "adhkar",
+    "actionLabel": "فتح الأذكار",
+    "adhkarCat": 1001
+  },
+  {
+    "id": "ch-24",
+    "title": "اقرأ سورة الفتح",
+    "description": "اقرأ سورة الفتح اليوم واستشعر بشائر النصر والسكينة التي أنزلها الله على قلوب المؤمنين.",
+    "targetText": "سورة الفتح (ص ٥١١)",
+    "category": "quran",
+    "actionRoute": "mushaf",
+    "actionLabel": "فتح سورة الفتح",
+    "actionPage": 511
+  },
+  {
+    "id": "ch-25",
+    "title": "حسبنا الله ونعم الوكيل ١٠٠ مرة",
+    "description": "كلمة التفويض والتوكل التام على الله تعالى عند الشدة وطلب الكفاية والحفظ.",
+    "targetText": "١٠٠ مرة",
+    "category": "dhikr",
+    "actionRoute": "tasbih",
+    "actionLabel": "فتح السبحة"
+  },
+  {
+    "id": "ch-26",
+    "title": "اقرأ سورة الرحمن",
+    "description": "تأمل نعم الله التي لا تُحصى في سورة الرحمن وجدّد شكر الله بلسانك وقلبك.",
+    "targetText": "سورة الرحمن (ص ٥٣١)",
+    "category": "quran",
+    "actionRoute": "mushaf",
+    "actionLabel": "فتح سورة الرحمن",
+    "actionPage": 531
+  },
+  {
+    "id": "ch-27",
+    "title": "اقرأ أذكار النوم قبل أن تنام",
+    "description": "لا تنم اليوم إلا وقد حصّنت نفسك بأذكار النوم والنفث بالمعوذات ثلاثًا.",
+    "targetText": "أذكار النوم كاملة",
+    "category": "sunnah",
+    "actionRoute": "adhkar",
+    "actionLabel": "فتح الأذكار"
+  },
+  {
+    "id": "ch-28",
+    "title": "أمسِك لسانك عن الغيبة والجدال اليوم",
+    "description": "جاهد نفسك طوال اليوم ألا تتكلم إلا بخير، عملاً بقوله ﷺ: من كان يؤمن بالله واليوم الآخر فليقل خيرًا أو ليصمت.",
+    "targetText": "يوم كامل باللسان الطيب",
+    "category": "sunnah"
+  },
+  {
+    "id": "ch-29",
+    "title": "اقرأ سورة الدخان",
+    "description": "اقرأ سورة الدخان اليوم وتدبر معاني الرحمة والإنذار وعظمة القرآن الكريم.",
+    "targetText": "سورة الدخان (ص ٤٩٦)",
+    "category": "quran",
+    "actionRoute": "mushaf",
+    "actionLabel": "فتح سورة الدخان",
+    "actionPage": 496
+  },
+  {
+    "id": "ch-30",
+    "title": "ردّد: اللهم إنك عفو تحب العفو فاعف عني ١٠٠ مرة",
+    "description": "من أجمع الأدعية وأعظمها طلبًا لمغفرة الله وعفوه في الدنيا والآخرة.",
+    "targetText": "١٠٠ مرة",
+    "category": "dhikr",
+    "actionRoute": "tasbih",
+    "actionLabel": "فتح السبحة"
+  }
+]

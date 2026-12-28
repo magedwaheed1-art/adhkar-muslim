@@ -1,0 +1,226 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing PII isolated strictly to the account owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication UID matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name shown inside the My Account screen.",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address stored privately for the owner.",
+          "maxLength": 256
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional avatar URL from authentication provider.",
+          "maxLength": 512
+        },
+        "providerId": {
+          "type": "string",
+          "description": "Primary authentication provider identifier.",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest profile update."
+        }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "providerId", "createdAt", "updatedAt"]
+    },
+    "UserSyncState": {
+      "title": "UserSyncState",
+      "description": "Private cross-device cloud sync state for Mushaf position, bookmarks, Adhkar progress, settings, and achievements.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Authentication UID matching the parent user document.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientRevision": {
+          "type": "string",
+          "description": "Unique client revision token used to prevent echo sync loops.",
+          "maxLength": 64
+        },
+        "deviceLabel": {
+          "type": "string",
+          "description": "Short label identifying the device that pushed the latest sync.",
+          "maxLength": 80
+        },
+        "lastPage": {
+          "type": "integer",
+          "description": "Last read Mushaf page number (1..604)."
+        },
+        "mushafMode": {
+          "type": "string",
+          "enum": ["scan", "tajweed", "tafsir", "muyassar"],
+          "description": "Active Mushaf reading mode."
+        },
+        "defaultAdhan": {
+          "type": "string",
+          "enum": ["full", "short"],
+          "description": "User selected default Adhan recording."
+        },
+        "playbackRate": {
+          "type": "number",
+          "description": "Mushaf recitation playback speed."
+        },
+        "storyFontSize": {
+          "type": "number",
+          "description": "Preferred story font size."
+        },
+        "mushafEnglishTranslation": {
+          "type": "boolean",
+          "description": "Whether English translation is toggled in Mushaf."
+        },
+        "settings": {
+          "type": "object",
+          "description": "App settings and notification/theme preferences map."
+        },
+        "bookmarks": {
+          "type": "array",
+          "description": "Saved Mushaf page bookmarks."
+        },
+        "ayahBookmarks": {
+          "type": "array",
+          "description": "Saved Ayah bookmarks."
+        },
+        "ayahNotes": {
+          "type": "object",
+          "description": "Saved personal Ayah notes keyed by surah:ayah."
+        },
+        "ayahHighlights": {
+          "type": "array",
+          "description": "Highlighted Ayah keys."
+        },
+        "adhkarProgress": {
+          "type": "object",
+          "description": "Daily Adhkar progress map."
+        },
+        "adhkarFavs": {
+          "type": "array",
+          "description": "Favorite Adhkar category IDs."
+        },
+        "audioFavs": {
+          "type": "array",
+          "description": "Favorite Surah audio IDs."
+        },
+        "storyFavs": {
+          "type": "array",
+          "description": "Favorite Islamic story IDs."
+        },
+        "prophetFavs": {
+          "type": "array",
+          "description": "Favorite Prophet story IDs."
+        },
+        "tasbih": {
+          "type": "object",
+          "description": "Electronic Tasbih counters and custom presets."
+        },
+        "tracker": {
+          "type": "object",
+          "description": "Daily worship tracker records keyed by YYYY-MM-DD."
+        },
+        "friday": {
+          "type": "object",
+          "description": "Weekly Friday Sunnah checklist state."
+        },
+        "hifzPages": {
+          "type": "array",
+          "description": "Memorized Mushaf page numbers."
+        },
+        "tuhfahMem": {
+          "type": "array",
+          "description": "Memorized Tuhfat Al-Atfal verse numbers."
+        },
+        "ramadanDone": {
+          "type": "array",
+          "description": "Completed Ramadan days."
+        },
+        "ramadanProgram": {
+          "type": "object",
+          "description": "Daily Ramadan worship program map."
+        },
+        "challengeProgress": {
+          "type": "object",
+          "description": "Daily Islamic challenge completion dates and best streak."
+        },
+        "storiesViewed": {
+          "type": "object",
+          "description": "Stories viewed today metadata."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when sync state was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest sync write."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "clientRevision",
+        "deviceLabel",
+        "lastPage",
+        "mushafMode",
+        "defaultAdhan",
+        "playbackRate",
+        "storyFontSize",
+        "mushafEnglishTranslation",
+        "settings",
+        "bookmarks",
+        "ayahBookmarks",
+        "ayahNotes",
+        "ayahHighlights",
+        "adhkarProgress",
+        "adhkarFavs",
+        "audioFavs",
+        "storyFavs",
+        "prophetFavs",
+        "tasbih",
+        "tracker",
+        "friday",
+        "hifzPages",
+        "tuhfahMem",
+        "ramadanDone",
+        "ramadanProgram",
+        "challengeProgress",
+        "storiesViewed",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only private user account profile document."
+    },
+    "/users/{userId}/sync/{docId}": {
+      "schema": { "$ref": "#/entities/UserSyncState" },
+      "description": "Owner-only synced Mushaf, bookmarks, Adhkar, settings, and progress document (docId = 'main')."
+    }
+  }
+}

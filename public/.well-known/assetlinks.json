@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.maged.adhkar.app",
+      "sha256_cert_fingerprints": [
+        "14:6D:E9:83:C5:73:06:50:92:EE:51:EC:52:C3:AF:42:04:8D:15:35:E1:AF:24:A2:30:16:C2:59:7A:B4:42:30"
+      ]
+    }
+  }
+]

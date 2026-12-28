@@ -1,0 +1,255 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidNumberList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is number);
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidMapList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is map);
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'providerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'providerId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidString(data.displayName, 0, 120)
+        && isValidString(data.email, 0, 256)
+        && isValidString(data.photoURL, 0, 512)
+        && isValidString(data.providerId, 1, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSyncState(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'clientRevision',
+          'deviceLabel',
+          'lastPage',
+          'mushafMode',
+          'defaultAdhan',
+          'playbackRate',
+          'storyFontSize',
+          'mushafEnglishTranslation',
+          'settings',
+          'bookmarks',
+          'ayahBookmarks',
+          'ayahNotes',
+          'ayahHighlights',
+          'adhkarProgress',
+          'adhkarFavs',
+          'audioFavs',
+          'storyFavs',
+          'prophetFavs',
+          'tasbih',
+          'tracker',
+          'friday',
+          'hifzPages',
+          'tuhfahMem',
+          'ramadanDone',
+          'ramadanProgram',
+          'challengeProgress',
+          'storiesViewed',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'clientRevision',
+          'deviceLabel',
+          'lastPage',
+          'mushafMode',
+          'defaultAdhan',
+          'playbackRate',
+          'storyFontSize',
+          'mushafEnglishTranslation',
+          'settings',
+          'bookmarks',
+          'ayahBookmarks',
+          'ayahNotes',
+          'ayahHighlights',
+          'adhkarProgress',
+          'adhkarFavs',
+          'audioFavs',
+          'storyFavs',
+          'prophetFavs',
+          'tasbih',
+          'tracker',
+          'friday',
+          'hifzPages',
+          'tuhfahMem',
+          'ramadanDone',
+          'ramadanProgram',
+          'challengeProgress',
+          'storiesViewed',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidString(data.clientRevision, 1, 64)
+        && isValidString(data.deviceLabel, 1, 80)
+        && data.lastPage is int && data.lastPage >= 1 && data.lastPage <= 604
+        && data.mushafMode in ['scan', 'tajweed', 'tafsir', 'muyassar']
+        && data.defaultAdhan in ['full', 'short']
+        && data.playbackRate is number && data.playbackRate >= 0.5 && data.playbackRate <= 3
+        && data.storyFontSize is number && data.storyFontSize >= 12 && data.storyFontSize <= 40
+        && data.mushafEnglishTranslation is bool
+        && data.settings is map && data.settings.keys().size() <= 40
+        && isValidMapList(data.bookmarks, 604)
+        && isValidMapList(data.ayahBookmarks, 2000)
+        && data.ayahNotes is map && data.ayahNotes.keys().size() <= 1000
+        && isValidStringList(data.ayahHighlights, 2000)
+        && data.adhkarProgress is map && data.adhkarProgress.keys().size() <= 40
+        && isValidNumberList(data.adhkarFavs, 200)
+        && isValidNumberList(data.audioFavs, 114)
+        && isValidStringList(data.storyFavs, 500)
+        && isValidStringList(data.prophetFavs, 500)
+        && data.tasbih is map && data.tasbih.keys().size() <= 15
+        && data.tracker is map && data.tracker.keys().size() <= 400
+        && data.friday is map && data.friday.keys().size() <= 15
+        && isValidNumberList(data.hifzPages, 604)
+        && isValidNumberList(data.tuhfahMem, 100)
+        && isValidNumberList(data.ramadanDone, 40)
+        && data.ramadanProgram is map && data.ramadanProgram.keys().size() <= 40
+        && data.challengeProgress is map && data.challengeProgress.keys().size() <= 10
+        && data.storiesViewed is map && data.storiesViewed.keys().size() <= 10
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. User Account Profile (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'providerId', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // 2. Synced User App State Subcollection (Master Gate enforced against parent /users/{userId})
+      match /sync/{docId} {
+        allow get: if isValidId(userId)
+          && isValidId(docId)
+          && docId == 'main'
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+
+        allow list: if false;
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'main'
+          && isOwner(userId)
+          && isValidUserSyncState(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'main'
+          && isOwner(userId)
+          && isValidUserSyncState(incoming())
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientRevision',
+            'deviceLabel',
+            'lastPage',
+            'mushafMode',
+            'defaultAdhan',
+            'playbackRate',
+            'storyFontSize',
+            'mushafEnglishTranslation',
+            'settings',
+            'bookmarks',
+            'ayahBookmarks',
+            'ayahNotes',
+            'ayahHighlights',
+            'adhkarProgress',
+            'adhkarFavs',
+            'audioFavs',
+            'storyFavs',
+            'prophetFavs',
+            'tasbih',
+            'tracker',
+            'friday',
+            'hifzPages',
+            'tuhfahMem',
+            'ramadanDone',
+            'ramadanProgram',
+            'challengeProgress',
+            'storiesViewed',
+            'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+
+        allow delete: if isValidId(userId)
+          && isValidId(docId)
+          && docId == 'main'
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+      }
+    }
+  }
+}
