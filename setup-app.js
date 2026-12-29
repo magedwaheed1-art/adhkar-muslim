@@ -8,7 +8,7 @@ const dirs = [
 ];
 dirs.forEach(d => fs.mkdirSync(d, { recursive: true }));
 
-const ns = ['http://', 'https://android.com', '/apk/res/android'].join('');
+const ns = 'http://schemas.android.com/apk/res/android';
 
 // 1. إصلاح الشاشة الكاملة + زر الرجوع خطوة بخطوة
 fs.writeFileSync('android/app/src/main/java/com/maged/adhkarmuslim/MainActivity.java', `package com.maged.adhkarmuslim;
