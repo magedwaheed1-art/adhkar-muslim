@@ -154,9 +154,11 @@ export function formatCountdown(totalSeconds: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
 }
 
-export async function fetchPrayerTimes(settings: AppSettings): Promise<PrayerTimesData> {
-  const now = new Date();
-  const d = `${String(now.getDate()).padStart(2, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getFullYear()}`;
+export async function fetchPrayerTimes(
+  settings: AppSettings,
+  date = new Date()
+): Promise<PrayerTimesData> {
+  const d = `${String(date.getDate()).padStart(2, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${date.getFullYear()}`;
   const cacheKey = `${d}|${settings.useGps && settings.coords ? `${settings.coords.lat.toFixed(2)},${settings.coords.lng.toFixed(2)}` : `${settings.city},${settings.country}`}|${settings.calculationMethod}`;
 
   const cache = readStorage<Record<string, PrayerTimesData>>(STORAGE_KEYS.prayerCache, {});
@@ -189,9 +191,11 @@ export async function fetchPrayerTimes(settings: AppSettings): Promise<PrayerTim
       cityLabel: settings.useGps && settings.coords ? 'موقعك الحالي (GPS)' : settings.cityLabel,
       sourceDate: d,
     };
-    // Keep only recent entries
-    const pruned: Record<string, PrayerTimesData> = { [cacheKey]: result };
-    writeStorage(STORAGE_KEYS.prayerCache, pruned);
+    if (date.toDateString() === new Date().toDateString()) {
+      // Keep only the current day's entry in the prayer cache.
+      const pruned: Record<string, PrayerTimesData> = { [cacheKey]: result };
+      writeStorage(STORAGE_KEYS.prayerCache, pruned);
+    }
     return result;
   } catch (err) {
     if (cache[cacheKey]) {

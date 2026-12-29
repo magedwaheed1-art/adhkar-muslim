@@ -10,6 +10,7 @@ import {
   PrayerTimesData,
 } from '../lib/prayer';
 import { speakAdhanTakbeer } from '../lib/speech';
+import { getDeviceLocation } from '../lib/location';
 import { AppSettings } from '../types';
 
 interface Props {
@@ -83,25 +84,19 @@ export const PrayerTimesView: React.FC<Props> = ({ settings, onUpdateSettings })
   }, [data, tick]);
 
   const handleUseGps = () => {
-    if (!navigator.geolocation) {
-      setGpsStatus('المتصفح لا يدعم تحديد الموقع الجغرافي.');
-      return;
-    }
     setGpsStatus('جاري تحديد موقعك...');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
+    void getDeviceLocation()
+      .then((coords) => {
         setGpsStatus(null);
         onUpdateSettings({
           ...settings,
           useGps: true,
-          coords: { lat: pos.coords.latitude, lng: pos.coords.longitude },
+          coords,
         });
-      },
-      () => {
+      })
+      .catch(() => {
         setGpsStatus('تعذر الحصول على الموقع. تأكد من السماح بإذن الموقع أو اختر مدينتك يدويًا.');
-      },
-      { timeout: 10000 }
-    );
+      });
   };
 
   const handleSelectCity = (value: string) => {

@@ -40,6 +40,12 @@ import { AuthSyncProvider, useAuthSync } from './lib/authContext';
 import { CLOUD_APPLIED_EVENT } from './lib/cloudSync';
 import { normalizeReciterId } from './lib/quranApi';
 import { syncMushafDownloadState } from './lib/offlinePrefetch';
+import {
+  isNativeAndroid,
+  requestPlatformNotificationPermission,
+  scheduleAndroidReminders,
+  showPlatformNotification,
+} from './lib/platformNotifications';
 import { fetchPrayerTimes } from './lib/prayer';
 import { useKeepScreenOn } from './lib/wakeLock';
 import {
@@ -236,13 +242,34 @@ function AppContent() {
     void syncMushafDownloadState(settings.mushafQuality);
   }, [settings.mushafQuality]);
 
+  useEffect(() => {
+    if (!isNativeAndroid()) return;
+    const schedule = () => {
+      void scheduleAndroidReminders(settings).catch((error) => {
+        console.error('Could not schedule Android reminders.', error);
+      });
+    };
+    const onVisibilityChange = () => {
+      if (!document.hidden) schedule();
+    };
+    const onFocus = () => schedule();
+    schedule();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [settings]);
+
   // Real Web Notification + Periodic Short Dhikr + Fasting + Salawat Voice Scheduler
   useEffect(() => {
     const canNotify =
+      !isNativeAndroid() &&
       settings.notifications.enabled &&
       typeof Notification !== 'undefined' &&
       Notification.permission === 'granted';
-    const canAdhan = settings.notifications.adhanEnabled;
+    const canAdhan = settings.notifications.adhanEnabled && !isNativeAndroid();
     const canSpeakSeparately =
       settings.notifications.salawatVoiceEnabled &&
       settings.notifications.salawatMode === 'separate';
@@ -251,27 +278,9 @@ function AppContent() {
 
     const sendNotification = (title: string, body: string) => {
       if (!canNotify) return;
-      navigator.serviceWorker
-        ?.getRegistration()
-        .then((reg) => {
-          if (reg) {
-            reg.showNotification(title, {
-              body,
-              icon: '/pwa-192x192.png',
-              dir: 'rtl',
-              lang: 'ar',
-            });
-          } else {
-            new Notification(title, { body, icon: '/pwa-192x192.png' });
-          }
-        })
-        .catch(() => {
-          try {
-            new Notification(title, { body, icon: '/pwa-192x192.png' });
-          } catch {
-            // ignore
-          }
-        });
+      void showPlatformNotification(title, body).catch((error) => {
+        console.error('Could not show web notification.', error);
+      });
     };
 
     const notifyOnceDaily = (id: string, title: string, body: string) => {
@@ -409,10 +418,8 @@ function AppContent() {
   }, [settings]);
 
   const handleEnableNotifications = async (): Promise<boolean> => {
-    if (typeof Notification === 'undefined') return false;
     try {
-      const perm = await Notification.requestPermission();
-      const granted = perm === 'granted';
+      const granted = await requestPlatformNotificationPermission();
       const next: AppSettings = {
         ...settings,
         notifications: { ...settings.notifications, enabled: granted },
@@ -420,23 +427,14 @@ function AppContent() {
       setSettings(next);
       writeStorage(STORAGE_KEYS.settings, next);
       if (granted) {
-        const reg = await navigator.serviceWorker?.getRegistration();
-        if (reg) {
-          await reg.showNotification('أذكار للمسلم', {
-            body: 'تم تفعيل الإشعارات وتذكيرات الصيام والذكر بنجاح.',
-            icon: '/pwa-192x192.png',
-            dir: 'rtl',
-            lang: 'ar',
-          });
-        } else {
-          new Notification('أذكار للمسلم', {
-            body: 'تم تفعيل الإشعارات وتذكيرات الصيام والذكر بنجاح.',
-            icon: '/pwa-192x192.png',
-          });
-        }
+        await showPlatformNotification(
+          'أذكار للمسلم',
+          'تم تفعيل الإشعارات وتذكيرات الصيام والذكر بنجاح.'
+        );
       }
       return granted;
-    } catch {
+    } catch (error) {
+      console.error('Could not enable notifications.', error);
       return false;
     }
   };

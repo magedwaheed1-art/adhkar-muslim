@@ -16,6 +16,11 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useAuthSync } from '../lib/authContext';
+import {
+  getPlatformNotificationPermission,
+  requestPlatformNotificationPermission,
+  showPlatformNotification,
+} from '../lib/platformNotifications';
 import { DHIKR_BUBBLE_PREVIEW_EVENT } from './DhikrBubble';
 import { MUSHAF_THEME_LIST } from '../lib/mushafTheme';
 import { CALCULATION_METHODS, PRAYER_CITIES } from '../lib/prayer';
@@ -48,9 +53,7 @@ interface Props {
 
 export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOpenAccount }) => {
   const { user, profile } = useAuthSync();
-  const [notifPerm, setNotifPerm] = useState<string>(
-    typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
-  );
+  const [notifPerm, setNotifPerm] = useState<string>('checking');
   const [notifMessage, setNotifMessage] = useState<string | null>(null);
   const [cacheStats, setCacheStats] = useState({ mushafPages: 0, audioTracks: 0 });
   const [cachingProgress, setCachingProgress] = useState<{ done: number; total: number } | null>(null);
@@ -66,6 +69,15 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
     refreshCacheStats();
   }, []);
 
+  useEffect(() => {
+    void getPlatformNotificationPermission()
+      .then(setNotifPerm)
+      .catch((error) => {
+        console.error('Could not read notification permission.', error);
+        setNotifPerm('unsupported');
+      });
+  }, []);
+
   const updateNotif = (partial: Partial<AppSettings['notifications']>) => {
     onUpdateSettings({
       ...settings,
@@ -74,55 +86,37 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
   };
 
   const requestNotificationPermission = async () => {
-    if (typeof Notification === 'undefined') {
-      setNotifMessage('هذا المتصفح لا يدعم إشعارات الويب.');
-      return;
-    }
     try {
-      const perm = await Notification.requestPermission();
-      setNotifPerm(perm);
-      if (perm === 'granted') {
+      const granted = await requestPlatformNotificationPermission();
+      const permission = await getPlatformNotificationPermission();
+      setNotifPerm(permission);
+      if (granted) {
         updateNotif({ enabled: true });
         setNotifMessage('تم تفعيل الإشعارات بنجاح.');
-        try {
-          new Notification('أذكار للمسلم', {
-            body: 'تم تفعيل الإشعارات والتذكيرات اليومية بنجاح.',
-            icon: '/pwa-192x192.png',
-          });
-        } catch {
-          // Some mobile browsers require ServiceWorkerRegistration.showNotification
-        }
+        await showPlatformNotification(
+          'أذكار للمسلم',
+          'تم تفعيل الإشعارات والتذكيرات اليومية بنجاح.'
+        );
       } else {
         updateNotif({ enabled: false });
-        setNotifMessage('تم رفض إذن الإشعارات من المتصفح.');
+        setNotifMessage('لم يتم منح إذن الإشعارات.');
       }
-    } catch {
+    } catch (error) {
+      console.error('Could not request notification permission.', error);
       setNotifMessage('تعذر طلب إذن الإشعارات.');
     }
   };
 
   const sendTestNotification = async () => {
-    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
-      await requestNotificationPermission();
-      return;
-    }
     try {
-      const reg = await navigator.serviceWorker?.getRegistration();
-      if (reg) {
-        await reg.showNotification('أذكار للمسلم — تذكير بالذكر', {
-          body: SHORT_REMINDER_ADHKAR[0],
-          icon: '/pwa-192x192.png',
-          dir: 'rtl',
-          lang: 'ar',
-        });
-      } else {
-        new Notification('أذكار للمسلم — تذكير بالذكر', {
-          body: SHORT_REMINDER_ADHKAR[0],
-          icon: '/pwa-192x192.png',
-        });
+      if ((await getPlatformNotificationPermission()) !== 'granted') {
+        await requestNotificationPermission();
+        return;
       }
+      await showPlatformNotification('أذكار للمسلم — تذكير بالذكر', SHORT_REMINDER_ADHKAR[0]);
       setNotifMessage('تم إرسال إشعار الذكر التجريبي.');
-    } catch {
+    } catch (error) {
+      console.error('Could not send a test notification.', error);
       setNotifMessage('تعذر إرسال الإشعار على هذا الجهاز حاليًا.');
     }
   };
