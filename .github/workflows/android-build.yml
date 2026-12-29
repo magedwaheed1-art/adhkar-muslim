@@ -227,3 +227,6 @@ jobs:
           EOF
 
           cat << 'EOF' > android/app/src/main/java/com/maged/adhkarmuslim/TasbihWidget.java
+          package com.maged.adhkarmuslim;
+
+          import android.app.PendingIntent;
