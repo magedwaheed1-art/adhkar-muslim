@@ -10,9 +10,12 @@ dirs.forEach(d => fs.mkdirSync(d, { recursive: true }));
 
 const ns = 'http://schemas.android.com/apk/res/android';
 
+
 // 1. إصلاح الشاشة الكاملة + زر الرجوع خطوة بخطوة
 fs.writeFileSync('android/app/src/main/java/com/maged/adhkarmuslim/MainActivity.java', `package com.maged.adhkarmuslim;
+
 import android.os.Bundle;
+import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -20,49 +23,82 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+
+    private boolean backInProgress = false;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
         hideSystemUI();
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                if (getBridge() != null && getBridge().getWebView() != null) {
-                    if (getBridge().getWebView().canGoBack()) {
-                        getBridge().getWebView().goBack();
-                    } else {
-                        getBridge().getWebView().evaluateJavascript(
-                            "(function(){ if(window.history.length > 1){ window.history.back(); return 'ok'; } return 'exit'; })()",
-                            val -> {
-                                if (val != null && val.contains("exit")) {
-                                    setEnabled(false);
-                                    getOnBackPressedDispatcher().onBackPressed();
-                                }
-                            }
-                        );
+
+        getOnBackPressedDispatcher().addCallback(this,
+            new OnBackPressedCallback(true) {
+                @Override
+                public void handleOnBackPressed() {
+
+                    if (backInProgress) return;
+
+                    WebView webView = getBridge() != null
+                        ? getBridge().getWebView()
+                        : null;
+
+                    if (webView == null) {
+                        finish();
+                        return;
                     }
-                } else {
-                    setEnabled(false);
-                    getOnBackPressedDispatcher().onBackPressed();
+
+                    backInProgress = true;
+
+                    webView.evaluateJavascript(
+                        "(function() {" +
+                        "if (typeof window.__majedHandleBack === 'function') {" +
+                        "return window.__majedHandleBack();" +
+                        "}" +
+                        "return 'fallback';" +
+                        "})()",
+                        result -> {
+                            backInProgress = false;
+
+                            if (result == null || result.contains("fallback")) {
+                                if (webView.canGoBack()) {
+                                    webView.goBack();
+                                } else {
+                                    finish();
+                                }
+                            } else if (result.contains("exit")) {
+                                finish();
+                            }
+                        }
+                    );
                 }
             }
-        });
+        );
     }
+
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) hideSystemUI();
     }
+
     private void hideSystemUI() {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-        if (c != null) {
-            c.hide(WindowInsetsCompat.Type.systemBars());
-            c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+
+        WindowInsetsControllerCompat controller =
+            WindowCompat.getInsetsController(
+                getWindow(),
+                getWindow().getDecorView()
+            );
+
+        if (controller != null) {
+            controller.hide(WindowInsetsCompat.Type.systemBars());
+            controller.setSystemBarsBehavior(
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            );
         }
     }
 }`);
-
 // 2. خلفيات وتصميم الويدجت بالرابط الصحيح للأندرويد
 fs.writeFileSync('android/app/src/main/res/drawable/tasbih_bg.xml', `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="${ns}" android:shape="oval">
