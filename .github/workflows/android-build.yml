@@ -36,24 +36,32 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Configure Back Button & Native Adhkar Widget
+      - name: Configure Fullscreen, Back Button & Native Widgets
         run: |
           mkdir -p android/app/src/main/res/layout
           mkdir -p android/app/src/main/res/xml
           mkdir -p android/app/src/main/res/drawable
           mkdir -p android/app/src/main/java/com/maged/adhkarmuslim
 
+          # 1. MainActivity: Fullscreen + Back Button
           cat << 'EOF' > android/app/src/main/java/com/maged/adhkarmuslim/MainActivity.java
           package com.maged.adhkarmuslim;
 
           import android.os.Bundle;
+          import android.view.View;
+          import android.view.WindowManager;
           import androidx.activity.OnBackPressedCallback;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+                  hideSystemUI();
+
                   getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
                       @Override
                       public void handleOnBackPressed() {
@@ -74,156 +82,158 @@ jobs:
                       }
                   });
               }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) {
+                      hideSystemUI();
+                  }
+              }
+
+              private void hideSystemUI() {
+                  WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+                  WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                  if (controller != null) {
+                      controller.hide(WindowInsetsCompat.Type.systemBars());
+                      controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                  }
+              }
           }
           EOF
 
-          cat << 'EOF' > android/app/src/main/res/drawable/widget_bg.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="http://android.com">
-              <solid android:color="#0F2922"/>
-              <corners android:radius="16dp"/>
-              <stroke android:width="1.5dp" android:color="#D4AF37"/>
-          </shape>
-          EOF
+          # 2. Python script to safely generate XML & Manifest without URL issues
+          python3 - << 'PYEOF'
+          ns = "http://android.com"
 
-          cat << 'EOF' > android/app/src/main/res/layout/adhkar_widget.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://android.com"
-              android:id="@+id/widget_root"
+          # Tasbih Circle Background
+          with open("android/app/src/main/res/drawable/tasbih_circle_bg.xml", "w") as f:
+              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="{ns}" android:shape="oval">
+              <solid android:color="#0F3D2E"/>
+              <stroke android:width="4dp" android:color="#D4AF37"/>
+          </shape>''')
+
+          # Prayer Card Background
+          with open("android/app/src/main/res/drawable/prayer_card_bg.xml", "w") as f:
+              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="{ns}">
+              <solid android:color="#0F3D2E"/>
+              <corners android:radius="18dp"/>
+              <stroke android:width="1.5dp" android:color="#D4AF37"/>
+          </shape>''')
+
+          # Tasbih Widget Layout
+          with open("android/app/src/main/res/layout/tasbih_widget.xml", "w") as f:
+              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
+          <RelativeLayout xmlns:android="{ns}"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
-              android:background="@drawable/widget_bg"
+              android:padding="4dp">
+
+              <LinearLayout
+                  android:id="@+id/tasbih_btn"
+                  android:layout_width="130dp"
+                  android:layout_height="130dp"
+                  android:layout_centerInParent="true"
+                  android:background="@drawable/tasbih_circle_bg"
+                  android:orientation="vertical"
+                  android:gravity="center">
+
+                  <TextView
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="سُبْحَانَ اللَّهِ"
+                      android:textColor="#D4AF37"
+                      android:textSize="12sp"
+                      android:textStyle="bold"/>
+
+                  <TextView
+                      android:id="@+id/tasbih_count"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="0"
+                      android:textColor="#FFFFFF"
+                      android:textSize="32sp"
+                      android:textStyle="bold"
+                      android:layout_marginTop="2dp"
+                      android:layout_marginBottom="2dp"/>
+
+                  <TextView
+                      android:id="@+id/tasbih_reset"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="تصفير ↺"
+                      android:textColor="#A7F3D0"
+                      android:textSize="11sp"
+                      android:padding="4dp"/>
+              </LinearLayout>
+          </RelativeLayout>''')
+
+          # Prayer (Tariq ila Al-Jannah) Widget Layout
+          with open("android/app/src/main/res/layout/prayer_widget.xml", "w") as f:
+              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="{ns}"
+              android:id="@+id/prayer_widget_root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="@drawable/prayer_card_bg"
               android:orientation="vertical"
               android:padding="14dp"
-              android:gravity="center">
+              android:gravity="center_vertical">
 
-              <TextView
-                  android:id="@+id/widget_title"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:text="أذكار للمسلم • اضغط للتجديد"
-                  android:textColor="#D4AF37"
-                  android:textSize="12sp"
-                  android:textStyle="bold"
-                  android:layout_marginBottom="6dp"/>
-
-              <TextView
-                  android:id="@+id/widget_text"
+              <LinearLayout
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
-                  android:text="سُبْحَانَ اللَّهِ وَبِحَمْدِهِ ، سُبْحَانَ اللَّهِ الْعَظِيمِ"
-                  android:textColor="#FFFFFF"
-                  android:textSize="16sp"
-                  android:textStyle="bold"
-                  android:gravity="center"
-                  android:lineSpacingExtra="4dp"/>
-          </LinearLayout>
-          EOF
+                  android:orientation="horizontal"
+                  android:gravity="center_vertical">
 
-          cat << 'EOF' > android/app/src/main/res/xml/adhkar_widget_info.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="http://android.com"
-              android:minWidth="250dp"
+                  <TextView
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1"
+                      android:text="الطريق إلى الجنة"
+                      android:textColor="#FFFFFF"
+                      android:textSize="17sp"
+                      android:textStyle="bold"/>
+
+                  <TextView
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="أذكار للمسلم"
+                      android:textColor="#D4AF37"
+                      android:textSize="12sp"
+                      android:textStyle="bold"/>
+              </LinearLayout>
+
+              <TextView
+                  android:id="@+id/widget_dhikr_line"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ"
+                  android:textColor="#E2E8F0"
+                  android:textSize="13sp"
+                  android:layout_marginTop="6dp"
+                  android:layout_marginBottom="8dp"/>
+
+              <TextView
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="اضغط لفتح مواقيت الصلاة والأذكار ←"
+                  android:textColor="#D4AF37"
+                  android:textSize="11sp"
+                  android:gravity="end"/>
+          </LinearLayout>''')
+
+          # Widget Info XMLs
+          with open("android/app/src/main/res/xml/tasbih_widget_info.xml", "w") as f:
+              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="{ns}"
+              android:minWidth="110dp"
               android:minHeight="110dp"
-              android:updatePeriodMillis="1800000"
-              android:initialLayout="@layout/adhkar_widget"
+              android:updatePeriodMillis="0"
+              android:initialLayout="@layout/tasbih_widget"
               android:resizeMode="horizontal|vertical"
-              android:widgetCategory="home_screen"/>
-          EOF
+              android:widgetCategory="home_screen"/>''')
 
-          cat << 'EOF' > android/app/src/main/java/com/maged/adhkarmuslim/AdhkarWidget.java
-          package com.maged.adhkarmuslim;
-
-          import android.app.PendingIntent;
-          import android.appwidget.AppWidgetManager;
-          import android.appwidget.AppWidgetProvider;
-          import android.content.ComponentName;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.widget.RemoteViews;
-          import java.util.Random;
-
-          public class AdhkarWidget extends AppWidgetProvider {
-
-              private static final String ACTION_NEXT_DHIKR = "com.maged.adhkarmuslim.ACTION_NEXT_DHIKR";
-
-              private static final String[] ADHKAR = {
-                  "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ ، سُبْحَانَ اللَّهِ الْعَظِيمِ",
-                  "لَا إِلَهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ",
-                  "اللَّهُمَّ صَلِّ وَسَلِّمْ وَبَارِكْ عَلَى نَبِيِّنَا مُحَمَّدٍ",
-                  "أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ الَّذِي لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ وَأَتُوبُ إِلَيْهِ",
-                  "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ الْعَلِيِّ الْعَظِيمِ",
-                  "حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ",
-                  "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ أَصْلِحْ لِي شَأْنِي كُلَّهُ",
-                  "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ"
-              };
-
-              @Override
-              public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
-                  for (int appWidgetId : appWidgetIds) {
-                      updateWidget(context, appWidgetManager, appWidgetId);
-                  }
-              }
-
-              @Override
-              public void onReceive(Context context, Intent intent) {
-                  super.onReceive(context, intent);
-                  if (ACTION_NEXT_DHIKR.equals(intent.getAction())) {
-                      AppWidgetManager manager = AppWidgetManager.getInstance(context);
-                      int[] ids = manager.getAppWidgetIds(new ComponentName(context, AdhkarWidget.class));
-                      onUpdate(context, manager, ids);
-                  }
-              }
-
-              static void updateWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
-                  RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.adhkar_widget);
-                  String randomDhikr = ADHKAR[new Random().nextInt(ADHKAR.length)];
-                  views.setTextViewText(R.id.widget_text, randomDhikr);
-
-                  Intent nextIntent = new Intent(context, AdhkarWidget.class);
-                  nextIntent.setAction(ACTION_NEXT_DHIKR);
-                  PendingIntent nextPendingIntent = PendingIntent.getBroadcast(
-                      context, appWidgetId, nextIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                  );
-                  views.setOnClickPendingIntent(R.id.widget_text, nextPendingIntent);
-
-                  Intent openAppIntent = new Intent(context, MainActivity.class);
-                  PendingIntent openAppPendingIntent = PendingIntent.getActivity(
-                      context, 0, openAppIntent, PendingIntent.FLAG_IMMUTABLE
-                  );
-                  views.setOnClickPendingIntent(R.id.widget_title, openAppPendingIntent);
-
-                  appWidgetManager.updateAppWidget(appWidgetId, views);
-              }
-          }
-          EOF
-
-          python3 -c '
-          path = "android/app/src/main/AndroidManifest.xml"
-          with open(path, "r") as f:
-              content = f.read()
-          widget_xml = """
-              <receiver android:name=".AdhkarWidget" android:exported="true">
-                  <intent-filter>
-                      <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                      <action android:name="com.maged.adhkarmuslim.ACTION_NEXT_DHIKR" />
-                  </intent-filter>
-                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/adhkar_widget_info" />
-              </receiver>
-          """
-          content = content.replace("</application>", widget_xml + "\n    </application>")
-          with open(path, "w") as f:
-              f.write(content)
-          '
-
-      - name: Build Debug APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: adhkar-muslim-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          with open("android/app/src/main/res/xml/prayer_widget_info.xml", "w") as f:
