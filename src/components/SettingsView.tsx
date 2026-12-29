@@ -32,14 +32,24 @@ import {
   RECITERS,
 } from '../lib/quranApi';
 import {
-  ADHAN_TAKBEER_PHRASE,
   isSpeechSupported,
   SALAWAT_PHRASE,
   SHORT_REMINDER_ADHKAR,
-  speakAdhanTakbeer,
   speakSalawat,
 } from '../lib/speech';
-import { exportUserBackup, importUserBackup, toArabicDigits } from '../lib/storage';
+import {
+  DEFAULT_ADHAN_STORAGE_KEY,
+  getAdhanTrack,
+  getDefaultAdhanType,
+  playDefaultAdhanAudio,
+  setDefaultAdhanType,
+} from '../lib/adhanAudio';
+import {
+  exportUserBackup,
+  importUserBackup,
+  STORAGE_CHANGED_EVENT,
+  toArabicDigits,
+} from '../lib/storage';
 import { AppSettings, ReciterId } from '../types';
 import { resetMushafDownloadState } from '../lib/offlinePrefetch';
 import { MushafDownloadButton } from './MushafDownloadButton';
@@ -59,6 +69,7 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
   const [cachingProgress, setCachingProgress] = useState<{ done: number; total: number } | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [overlayPromptOpen, setOverlayPromptOpen] = useState(false);
+  const [defaultAdhan, setDefaultAdhan] = useState(() => getDefaultAdhanType());
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const refreshCacheStats = async () => {
@@ -67,6 +78,15 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
 
   useEffect(() => {
     refreshCacheStats();
+  }, []);
+
+  useEffect(() => {
+    const onStorageChanged = (event: Event) => {
+      const key = (event as CustomEvent<{ key?: string }>).detail?.key;
+      if (key === DEFAULT_ADHAN_STORAGE_KEY) setDefaultAdhan(getDefaultAdhanType());
+    };
+    window.addEventListener(STORAGE_CHANGED_EVENT, onStorageChanged);
+    return () => window.removeEventListener(STORAGE_CHANGED_EVENT, onStorageChanged);
   }, []);
 
   useEffect(() => {
@@ -83,6 +103,11 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
       ...settings,
       notifications: { ...settings.notifications, ...partial },
     });
+  };
+
+  const selectDefaultAdhan = (type: 'full' | 'short') => {
+    setDefaultAdhan(type);
+    setDefaultAdhanType(type);
   };
 
   const requestNotificationPermission = async () => {
@@ -134,16 +159,13 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
     );
   };
 
-  const handleTestAdhanVoice = () => {
-    if (!isSpeechSupported()) {
-      setNotifMessage('هذا المتصفح لا يدعم نطق الأذان بالصوت.');
-      return;
-    }
-    const ok = speakAdhanTakbeer(settings.notifications.adhanVolume);
+  const handleTestAdhanVoice = async () => {
+    const played = await playDefaultAdhanAudio(settings.notifications.adhanVolume);
+    const title = getAdhanTrack(defaultAdhan).title;
     setNotifMessage(
-      ok
-        ? `جاري تشغيل الأذان المختصر: «${ADHAN_TAKBEER_PHRASE}».`
-        : 'تعذر تشغيل الصوت، تأكد من دعم الصوت العربي على الجهاز.'
+      played
+        ? `جاري تشغيل «${title}».`
+        : 'تعذر تشغيل ملف الأذان. تحقق من الاتصال أو حمّل التسجيل للعمل دون إنترنت.'
     );
   };
 
@@ -575,11 +597,24 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
               />
             </label>
 
-            {/* Short Adhan ("الله أكبر" only) toggle + volume + test (#38) */}
+            {/* Selected Adhan audio toggle + volume + test */}
             <div className="pt-3 border-t border-[#E5DCC6]/70 dark:border-[#1E4739] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-bold text-[#93702C] dark:text-[#DFCFA9]">
-                  صوت الأذان المختصر («الله أكبر» فقط)
+                <div>
+                  <div className="text-xs font-bold text-[#93702C] dark:text-[#DFCFA9]">
+                    صوت الأذان للإشعارات
+                  </div>
+                  <select
+                    value={defaultAdhan}
+                    onChange={(event) =>
+                      selectDefaultAdhan(event.target.value === 'short' ? 'short' : 'full')
+                    }
+                    aria-label="اختيار صوت الأذان للإشعارات"
+                    className="mt-1 max-w-full rounded-lg border border-[#E5DCC6] dark:border-[#1E4739] bg-transparent px-2 py-1 text-[11px] text-[#5C6B63] dark:text-[#DFCFA9]"
+                  >
+                    <option value="full">أذان الشيخ عبد الباسط عبد الصمد</option>
+                    <option value="short">أذان مختصر (الله أكبر الله أكبر فقط)</option>
+                  </select>
                 </div>
                 <button
                   type="button"
@@ -592,7 +627,7 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
               </div>
 
               <label className="flex items-center justify-between gap-2 cursor-pointer">
-                <span>تشغيل «الله أكبر» عند دخول وقت الصلاة</span>
+                <span>تشغيل الأذان المختار عند دخول وقت الصلاة</span>
                 <input
                   type="checkbox"
                   checked={settings.notifications.adhanEnabled}

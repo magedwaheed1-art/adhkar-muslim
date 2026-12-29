@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { execFileSync } from 'node:child_process';
 
 const dirs = [
   'android/app/src/main/res/layout',
@@ -9,6 +10,22 @@ const dirs = [
 dirs.forEach(d => fs.mkdirSync(d, { recursive: true }));
 
 const ns = 'http://schemas.android.com/apk/res/android';
+
+execFileSync('java', ['tools/GenerateAndroidIcons.java'], { stdio: 'inherit' });
+fs.mkdirSync('android/app/src/main/res/mipmap-anydpi-v26', { recursive: true });
+fs.mkdirSync('android/app/src/main/res/values', { recursive: true });
+fs.writeFileSync('android/app/src/main/res/values/launcher_colors.xml', `<?xml version="1.0" encoding="utf-8"?>
+<resources><color name="launcher_background">#0E3B2E</color></resources>`);
+for (const iconName of ['ic_launcher', 'ic_launcher_round']) {
+    fs.writeFileSync(
+        `android/app/src/main/res/mipmap-anydpi-v26/${iconName}.xml`,
+        `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="${ns}">
+    <background android:drawable="@color/launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>`
+    );
+}
 
 const variablesGradlePath = 'android/variables.gradle';
 let variablesGradle = fs.readFileSync(variablesGradlePath, 'utf8');
@@ -50,6 +67,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(PrayerWidgetPlugin.class);
         super.onCreate(savedInstanceState);
 
         hideSystemUI();
@@ -129,7 +147,7 @@ fs.writeFileSync('android/app/src/main/res/drawable/tasbih_bg.xml', `<?xml versi
 
 fs.writeFileSync('android/app/src/main/res/drawable/prayer_bg.xml', `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="${ns}">
-    <solid android:color="#0F3D2E"/><corners android:radius="18dp"/><stroke android:width="1.5dp" android:color="#D4AF37"/>
+    <solid android:color="#0E3B2E"/><corners android:radius="18dp"/><stroke android:width="1.5dp" android:color="#B89348"/>
 </shape>`);
 
 fs.writeFileSync('android/app/src/main/res/layout/tasbih_widget.xml', `<?xml version="1.0" encoding="utf-8"?>
@@ -142,19 +160,43 @@ fs.writeFileSync('android/app/src/main/res/layout/tasbih_widget.xml', `<?xml ver
 </RelativeLayout>`);
 
 fs.writeFileSync('android/app/src/main/res/layout/prayer_widget.xml', `<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="${ns}" android:id="@+id/prayer_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/prayer_bg" android:orientation="vertical" android:padding="14dp" android:gravity="center_vertical">
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="الطريق إلى الجنة - أذكار للمسلم" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold"/>
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ" android:textColor="#E2E8F0" android:textSize="13sp" android:layout_marginTop="6dp"/>
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="اضغط لفتح التطبيق ←" android:textColor="#D4AF37" android:textSize="11sp" android:gravity="end" android:layout_marginTop="6dp"/>
+<LinearLayout xmlns:android="${ns}" android:id="@+id/prayer_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/prayer_bg" android:orientation="vertical" android:padding="12dp">
+    <TextView android:id="@+id/prayer_hijri_date" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="مواقيت الصلاة · جارٍ التحديث" android:textColor="#DFCFA9" android:textSize="12sp" android:textStyle="bold" android:gravity="center"/>
+    <TextView android:id="@+id/prayer_next_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="الصلاة القادمة" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" android:gravity="center" android:layout_marginTop="3dp"/>
+    <Chronometer android:id="@+id/prayer_countdown" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--:--" android:textColor="#A7F3D0" android:textSize="20sp" android:textStyle="bold" android:gravity="center" android:layout_marginBottom="6dp"/>
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#5577A78E"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الفجر" android:textColor="#FFFFFF" android:textSize="13sp"/>
+            <TextView android:id="@+id/prayer_fajr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#DFCFA9" android:textSize="13sp" android:textStyle="bold"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الظهر" android:textColor="#FFFFFF" android:textSize="13sp"/>
+            <TextView android:id="@+id/prayer_dhuhr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#DFCFA9" android:textSize="13sp" android:textStyle="bold"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="العصر" android:textColor="#FFFFFF" android:textSize="13sp"/>
+            <TextView android:id="@+id/prayer_asr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#DFCFA9" android:textSize="13sp" android:textStyle="bold"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="المغرب" android:textColor="#FFFFFF" android:textSize="13sp"/>
+            <TextView android:id="@+id/prayer_maghrib" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#DFCFA9" android:textSize="13sp" android:textStyle="bold"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="العشاء" android:textColor="#FFFFFF" android:textSize="13sp"/>
+            <TextView android:id="@+id/prayer_isha" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#DFCFA9" android:textSize="13sp" android:textStyle="bold"/>
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>`);
 fs.writeFileSync('android/app/src/main/res/xml/tasbih_info.xml', `<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="${ns}" android:minWidth="110dp" android:minHeight="110dp" android:updatePeriodMillis="0" android:initialLayout="@layout/tasbih_widget" android:widgetCategory="home_screen"/>`);
 
 fs.writeFileSync('android/app/src/main/res/xml/prayer_info.xml', `<?xml version="1.0" encoding="utf-8"?>
-<appwidget-provider xmlns:android="${ns}" android:minWidth="250dp" android:minHeight="110dp" android:updatePeriodMillis="1800000" android:initialLayout="@layout/prayer_widget" android:widgetCategory="home_screen"/>`);
+<appwidget-provider xmlns:android="${ns}" android:minWidth="250dp" android:minHeight="220dp" android:updatePeriodMillis="1800000" android:resizeMode="horizontal|vertical" android:initialLayout="@layout/prayer_widget" android:widgetCategory="home_screen"/>`);
 
 fs.writeFileSync('android/app/src/main/java/com/maged/adhkarmuslim/TasbihWidget.java', `package com.maged.adhkarmuslim;
 import android.app.PendingIntent;
+import android.app.AlarmManager;
 import android.appwidget.*;
 import android.content.*;
 import android.widget.RemoteViews;
@@ -183,17 +225,226 @@ public class TasbihWidget extends AppWidgetProvider {
 
 fs.writeFileSync('android/app/src/main/java/com/maged/adhkarmuslim/PrayerWidget.java', `package com.maged.adhkarmuslim;
 import android.app.PendingIntent;
+import android.app.AlarmManager;
 import android.appwidget.*;
 import android.content.*;
+import android.os.Build;
+import android.os.SystemClock;
+import android.util.Log;
 import android.widget.RemoteViews;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
+import org.json.JSONObject;
 
 public class PrayerWidget extends AppWidgetProvider {
+    private static final String TAG = "PrayerWidget";
+    private static final String PREFS = "prayer_widget";
+    private static final String[] KEYS = {"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"};
+    private static final String[] LABELS = {"الفجر", "الظهر", "العصر", "المغرب", "العشاء"};
+    private static final int[] VIEW_IDS = {R.id.prayer_fajr, R.id.prayer_dhuhr, R.id.prayer_asr, R.id.prayer_maghrib, R.id.prayer_isha};
+    public static final String ACTION_REFRESH = "com.maged.adhkarmuslim.PRAYER_WIDGET_REFRESH";
+
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        refresh(c, ids);
+    }
+
+    @Override public void onReceive(Context c, Intent i) {
+        if (ACTION_REFRESH.equals(i.getAction())) {
+            refresh(c, AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, PrayerWidget.class)));
+            return;
+        }
+        super.onReceive(c, i);
+    }
+
+    @Override public void onDisabled(Context c) {
+        AlarmManager alarms = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        alarms.cancel(refreshIntent(c));
+        super.onDisabled(c);
+    }
+
+    static void refresh(Context c, int[] ids) {
+        if (ids.length == 0) return;
+        update(c, AppWidgetManager.getInstance(c), ids);
+        new Thread(() -> {
+            try {
+                fetchAndStore(c);
+                update(c, AppWidgetManager.getInstance(c), ids);
+            } catch (Exception e) {
+                Log.e(TAG, "Could not refresh prayer times for the home-screen widget.", e);
+            }
+        }).start();
+    }
+
+    private static void fetchAndStore(Context c) throws Exception {
+        android.content.SharedPreferences prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        boolean useGps = prefs.getBoolean("useGps", false);
+        String date = new SimpleDateFormat("dd-MM-yyyy", Locale.US).format(new Date());
+        String endpoint;
+        if (useGps) {
+            endpoint = "https://api.aladhan.com/v1/timings/" + date + "?latitude="
+                + prefs.getString("latitude", "0") + "&longitude="
+                + prefs.getString("longitude", "0") + "&method=" + prefs.getInt("method", 5);
+        } else {
+            endpoint = "https://api.aladhan.com/v1/timingsByCity/" + date
+                + "?city=" + URLEncoder.encode(prefs.getString("city", "Cairo"), "UTF-8")
+                + "&country=" + URLEncoder.encode(prefs.getString("country", "Egypt"), "UTF-8")
+                + "&method=" + prefs.getInt("method", 5);
+        }
+        HttpURLConnection connection = (HttpURLConnection) new URL(endpoint).openConnection();
+        connection.setConnectTimeout(10000);
+        connection.setReadTimeout(10000);
+        connection.setRequestMethod("GET");
+        try {
+            int responseCode = connection.getResponseCode();
+            if (responseCode < 200 || responseCode >= 300) {
+                throw new java.io.IOException("Prayer times API returned HTTP " + responseCode);
+            }
+            StringBuilder body = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+                String line;
+                while ((line = reader.readLine()) != null) body.append(line);
+            }
+            JSONObject result = new JSONObject(body.toString()).getJSONObject("data");
+            JSONObject timings = result.getJSONObject("timings");
+            JSONObject hijri = result.getJSONObject("date").getJSONObject("hijri");
+            String hijriDate = hijri.getString("day") + " " + hijri.getJSONObject("month").getString("ar")
+                + " " + hijri.getString("year") + " هـ";
+            android.content.SharedPreferences.Editor editor = prefs.edit().putString("hijriDate", hijriDate);
+            for (String key : KEYS) editor.putString(key, cleanTime(timings.getString(key)));
+            editor.apply();
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static String cleanTime(String raw) {
+        return raw.split(" ")[0].trim();
+    }
+
+    private static void update(Context c, AppWidgetManager manager, int[] ids) {
+        android.content.SharedPreferences prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         for (int id : ids) {
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.prayer_widget);
             v.setOnClickPendingIntent(R.id.prayer_root, PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
-            m.updateAppWidget(id, v);
+            v.setTextViewText(R.id.prayer_hijri_date, prefs.getString("hijriDate", "التاريخ الهجري"));
+            for (int i = 0; i < KEYS.length; i++) {
+                v.setTextViewText(VIEW_IDS[i], formatTime(prefs.getString(KEYS[i], "")));
+            }
+            setNextPrayer(c, v, prefs);
+            manager.updateAppWidget(id, v);
         }
+    }
+
+    private static String formatTime(String time) {
+        if (time.isEmpty()) return "--:--";
+        try {
+            return new SimpleDateFormat("h:mm a", new Locale("ar")).format(
+                new SimpleDateFormat("HH:mm", Locale.US).parse(time));
+        } catch (Exception e) {
+            return time;
+        }
+    }
+
+    private static PendingIntent refreshIntent(Context c) {
+        Intent intent = new Intent(c, PrayerWidget.class).setAction(ACTION_REFRESH);
+        return PendingIntent.getBroadcast(c, 7101, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static void setNextPrayer(Context c, RemoteViews views, android.content.SharedPreferences prefs) {
+        Calendar now = Calendar.getInstance();
+        Calendar next = null;
+        int nextIndex = 0;
+        for (int i = 0; i < KEYS.length; i++) {
+            String[] parts = prefs.getString(KEYS[i], "").split(":");
+            if (parts.length != 2) continue;
+            Calendar candidate = (Calendar) now.clone();
+            candidate.set(Calendar.HOUR_OF_DAY, Integer.parseInt(parts[0]));
+            candidate.set(Calendar.MINUTE, Integer.parseInt(parts[1]));
+            candidate.set(Calendar.SECOND, 0);
+            candidate.set(Calendar.MILLISECOND, 0);
+            if (candidate.after(now)) {
+                next = candidate;
+                nextIndex = i;
+                break;
+            }
+        }
+        if (next == null) {
+            String[] parts = prefs.getString(KEYS[0], "").split(":");
+            if (parts.length != 2) {
+                views.setTextViewText(R.id.prayer_next_label, "الصلاة القادمة");
+                views.setTextViewText(R.id.prayer_countdown, "--:--:--");
+                return;
+            }
+            next = (Calendar) now.clone();
+            next.add(Calendar.DAY_OF_YEAR, 1);
+            next.set(Calendar.HOUR_OF_DAY, Integer.parseInt(parts[0]));
+            next.set(Calendar.MINUTE, Integer.parseInt(parts[1]));
+            next.set(Calendar.SECOND, 0);
+            next.set(Calendar.MILLISECOND, 0);
+        }
+        AlarmManager alarms = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.getTimeInMillis(), refreshIntent(c));
+        long remaining = Math.max(0, (next.getTimeInMillis() - System.currentTimeMillis()) / 1000);
+        views.setTextViewText(R.id.prayer_next_label, "القادمة: " + LABELS[nextIndex]);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            views.setChronometer(R.id.prayer_countdown, SystemClock.elapsedRealtime() + remaining * 1000,
+                "باقي %s", true);
+            views.setChronometerCountDown(R.id.prayer_countdown, true);
+        } else {
+            long hours = remaining / 3600;
+            long minutes = (remaining % 3600) / 60;
+            long seconds = remaining % 60;
+            views.setTextViewText(R.id.prayer_countdown, String.format(Locale.US, "باقي %02d:%02d:%02d", hours, minutes, seconds));
+        }
+    }
+}`);
+
+fs.writeFileSync('android/app/src/main/java/com/maged/adhkarmuslim/PrayerWidgetPlugin.java', `package com.maged.adhkarmuslim;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import org.json.JSONObject;
+
+@CapacitorPlugin(name = "PrayerWidget")
+public class PrayerWidgetPlugin extends Plugin {
+    @PluginMethod
+    public void updatePrayerData(PluginCall call) {
+        JSONObject data = call.getData();
+        JSONObject coords = data.optJSONObject("coords");
+        SharedPreferences prefs = getContext().getSharedPreferences("prayer_widget", Context.MODE_PRIVATE);
+        SharedPreferences.Editor editor = prefs.edit()
+            .putBoolean("useGps", data.optBoolean("useGps", false) && coords != null)
+            .putString("city", data.optString("city", "Cairo"))
+            .putString("country", data.optString("country", "Egypt"))
+            .putInt("method", data.optInt("method", 5))
+            .putString("hijriDate", data.optString("hijriDate", "التاريخ الهجري"));
+        if (coords != null) {
+            editor.putString("latitude", String.valueOf(coords.optDouble("lat", 0)))
+                .putString("longitude", String.valueOf(coords.optDouble("lng", 0)));
+        }
+        JSONObject timings = data.optJSONObject("timings");
+        if (timings != null) {
+            for (String key : new String[] {"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"}) {
+                if (timings.has(key)) editor.putString(key, timings.optString(key));
+            }
+        }
+        editor.apply();
+        call.resolve();
+        getContext().sendBroadcast(new Intent(getContext(), PrayerWidget.class)
+            .setAction(PrayerWidget.ACTION_REFRESH));
     }
 }`);
 
@@ -209,7 +460,7 @@ for (const permission of [
         );
     }
 }
-const widgetsXml = `<receiver android:name=".TasbihWidget" android:exported="true" android:label="السبحة الإلكترونية"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="com.maged.adhkarmuslim.INC"/><action android:name="com.maged.adhkarmuslim.RST"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/tasbih_info"/></receiver><receiver android:name=".PrayerWidget" android:exported="true" android:label="الطريق إلى الجنة"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/prayer_info"/></receiver></application>`;
+const widgetsXml = `<receiver android:name=".TasbihWidget" android:exported="true" android:label="السبحة الإلكترونية"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="com.maged.adhkarmuslim.INC"/><action android:name="com.maged.adhkarmuslim.RST"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/tasbih_info"/></receiver><receiver android:name=".PrayerWidget" android:exported="true" android:label="مواقيت الصلاة"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/prayer_info"/></receiver></application>`;
 
 if (!manifest.includes('TasbihWidget')) {
     manifest = manifest.replace('</application>', widgetsXml);

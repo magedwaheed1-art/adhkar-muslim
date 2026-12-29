@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications';
 import { AppSettings } from '../types';
+import { getAdhanTrack, getDefaultAdhanType } from './adhanAudio';
 import { fetchPrayerTimes } from './prayer';
 import { isInsideQuietHours, SHORT_REMINDER_ADHKAR } from './speech';
 
@@ -120,6 +121,8 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
   const active =
     settings.notifications.enabled ||
     settings.notifications.adhanEnabled;
+  const adhanType = getDefaultAdhanType();
+  const adhanChannelId = `adhan-${adhanType}`;
   if (!active) {
     const pending = await LocalNotifications.getPending();
     const managed = pending.notifications
@@ -144,7 +147,8 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
     title: string,
     body: string,
     at: Date | null,
-    every?: 'day' | 'week'
+    every?: 'day' | 'week',
+    channelId = NOTIFICATION_CHANNEL_ID
   ) => {
     if (!at || at <= new Date()) return;
     notifications.push({
@@ -152,7 +156,7 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
       title,
       body,
       schedule: { at, ...(every ? { every } : {}), allowWhileIdle: true },
-      channelId: NOTIFICATION_CHANNEL_ID,
+      channelId,
     });
   };
   const addDaily = (id: number, title: string, body: string, time: string) => {
@@ -265,7 +269,9 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
           1000 + dayIndex * PRAYER_LABELS.length + prayerIndex,
           settings.notifications.adhanEnabled ? `الأذان — صلاة ${label}` : `حان وقت صلاة ${label}`,
           `حسب توقيت ${entry.data.cityLabel}`,
-          at
+          at,
+          undefined,
+          settings.notifications.adhanEnabled ? adhanChannelId : NOTIFICATION_CHANNEL_ID
         );
       });
     });
@@ -277,6 +283,21 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
     importance: 4,
     vibration: true,
   });
+  if (settings.notifications.adhanEnabled) {
+    const sound =
+      adhanType === 'full'
+        ? 'adhan_abdulbasit.mp3'
+        : adhanType === 'short'
+          ? 'adhan_short.mp3'
+          : undefined;
+    await LocalNotifications.createChannel({
+      id: adhanChannelId,
+      name: `الأذان — ${getAdhanTrack(adhanType).title}`,
+      importance: 4,
+      vibration: true,
+      ...(sound ? { sound } : {}),
+    });
+  }
   if (notifications.length) {
     const result = await LocalNotifications.schedule({ notifications });
     if (result.warning) {

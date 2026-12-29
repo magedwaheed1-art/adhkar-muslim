@@ -34,7 +34,7 @@ import { TrackerView } from './components/TrackerView';
 import { TuhfatAlAtfalView } from './components/TuhfatAlAtfalView';
 import islamicStoriesRaw from './data/islamicStories.json';
 import prophetsStoriesRaw from './data/prophetsStories.json';
-import { playDefaultAdhanAudio } from './lib/adhanAudio';
+import { DEFAULT_ADHAN_STORAGE_KEY, playDefaultAdhanAudio } from './lib/adhanAudio';
 import { AudioPlayerProvider, useAudioPlayer } from './lib/audioContext';
 import { AuthSyncProvider, useAuthSync } from './lib/authContext';
 import { CLOUD_APPLIED_EVENT } from './lib/cloudSync';
@@ -64,6 +64,7 @@ import {
   DEFAULT_SETTINGS,
   getTodayKey,
   readStorage,
+  STORAGE_CHANGED_EVENT,
   STORAGE_KEYS,
   writeStorage,
 } from './lib/storage';
@@ -253,12 +254,20 @@ function AppContent() {
       if (!document.hidden) schedule();
     };
     const onFocus = () => schedule();
+    const onStorageChanged = (event: Event) => {
+      const key = (event as CustomEvent<{ key?: string }>).detail?.key;
+      if (key === DEFAULT_ADHAN_STORAGE_KEY) schedule();
+    };
     schedule();
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('focus', onFocus);
+    window.addEventListener(STORAGE_CHANGED_EVENT, onStorageChanged);
+    window.addEventListener(CLOUD_APPLIED_EVENT, schedule);
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener(STORAGE_CHANGED_EVENT, onStorageChanged);
+      window.removeEventListener(CLOUD_APPLIED_EVENT, schedule);
     };
   }, [settings]);
 

@@ -40,7 +40,7 @@ export const AdhanView: React.FC = () => {
   const [currentTime, setCurrentTime] = useState(0);
   const [durations, setDurations] = useState<Record<AdhanType, number>>({
     full: 287.35,
-    short: 28.5,
+    short: 0,
   });
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [expandedText, setExpandedText] = useState<boolean>(false);
@@ -195,11 +195,8 @@ export const AdhanView: React.FC = () => {
   const handleSelectDefault = (type: AdhanType) => {
     setDefaultAdhan(type);
     setDefaultAdhanType(type);
-    showTempMessage(
-      type === 'full'
-        ? 'تم تعيين الأذان الكامل كأذان افتراضي'
-        : 'تم تعيين الأذان المختصر كأذان افتراضي'
-    );
+    const title = ADHAN_TRACKS.find((track) => track.id === type)?.title ?? 'الأذان';
+    showTempMessage(`تم تعيين «${title}» كأذان افتراضي`);
   };
 
   const handleDownloadOne = async (type: AdhanType) => {
@@ -230,28 +227,35 @@ export const AdhanView: React.FC = () => {
   const handleDownloadAll = async () => {
     setDownloadError(null);
     setIsDownloadingAll(true);
+    const failures: string[] = [];
     try {
       for (const track of ADHAN_TRACKS) {
         if (cacheState[track.id].cached) continue;
         setDownloadProgress((prev) => ({ ...prev, [track.id]: 0 }));
-        const bytes = await downloadAdhanOffline(track.id, (pct) => {
-          setDownloadProgress((prev) => ({ ...prev, [track.id]: pct }));
-        });
-        setCacheState((prev) => ({
-          ...prev,
-          [track.id]: { cached: true, bytes },
-        }));
-        setDownloadProgress((prev) => {
-          const next = { ...prev };
-          delete next[track.id];
-          return next;
-        });
+        try {
+          const bytes = await downloadAdhanOffline(track.id, (pct) => {
+            setDownloadProgress((prev) => ({ ...prev, [track.id]: pct }));
+          });
+          setCacheState((prev) => ({
+            ...prev,
+            [track.id]: { cached: true, bytes },
+          }));
+        } catch (err) {
+          const detail = err instanceof Error ? err.message : 'تعذر تحميل التسجيل';
+          failures.push(`${track.title}: ${detail}`);
+        } finally {
+          setDownloadProgress((prev) => {
+            const next = { ...prev };
+            delete next[track.id];
+            return next;
+          });
+        }
       }
-      showTempMessage('تم حفظ جميع تسجيلات الأذان للعمل بدون إنترنت');
-    } catch (err) {
-      setDownloadError(
-        err instanceof Error ? err.message : 'تعذر تحميل التسجيلات. حاول مجددًا.'
-      );
+      if (failures.length) {
+        setDownloadError(`تعذر تحميل بعض التسجيلات: ${failures.join(' · ')}`);
+      } else {
+        showTempMessage('تم حفظ جميع تسجيلات الأذان للعمل بدون إنترنت');
+      }
     } finally {
       setIsDownloadingAll(false);
       setDownloadProgress({});
@@ -267,9 +271,9 @@ export const AdhanView: React.FC = () => {
     showTempMessage('تم حذف التسجيل من الذاكرة المحلية');
   };
 
-  const allCached = cacheState.full.cached && cacheState.short.cached;
-  const totalCachedBytes = cacheState.full.bytes + cacheState.short.bytes;
-  const defaultLabel = defaultAdhan === 'full' ? 'الأذان الكامل' : 'الأذان المختصر';
+  const allCached = ADHAN_TRACKS.every((track) => cacheState[track.id].cached);
+  const totalCachedBytes = Object.values(cacheState).reduce((total, track) => total + track.bytes, 0);
+  const defaultLabel = ADHAN_TRACKS.find((track) => track.id === defaultAdhan)?.title ?? 'الأذان الكامل';
 
   return (
     <div className="space-y-4">
@@ -285,7 +289,7 @@ export const AdhanView: React.FC = () => {
                 الأذان الشرعي
               </h2>
               <p className="text-xs text-[#DFCFA9]/90 mt-1">
-                تسجيلات أصلية بصوت الشيخ ناصر الدين الطوبار رحمه الله
+                اختر الأذان الكامل أو المختصر، واستمع إليه أو احفظه للإشعارات والعمل دون إنترنت
               </p>
               <div className="inline-flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-lg bg-[#08271E]/80 border border-[#DFCFA9]/25 text-[11px] font-semibold text-[#DFCFA9]">
                 <Star className="w-3.5 h-3.5 text-[#B89348]" />
@@ -313,7 +317,7 @@ export const AdhanView: React.FC = () => {
                   <Download className="w-4 h-4 shrink-0" />
                 )}
                 <span>
-                  {isDownloadingAll ? 'جاري التحميل...' : 'تحميل الكل بدون نت (١٫٣ م.ب)'}
+                  {isDownloadingAll ? 'جاري التحميل...' : 'تحميل جميع التسجيلات للعمل دون إنترنت'}
                 </span>
               </button>
             )}
@@ -341,7 +345,7 @@ export const AdhanView: React.FC = () => {
         </div>
       )}
 
-      {/* Two Authentic Adhan Player Cards */}
+      {/* Adhan player cards */}
       <section className="space-y-4">
         {ADHAN_TRACKS.map((track) => {
           const isThisActive = activeTrack === track.id;
@@ -352,7 +356,9 @@ export const AdhanView: React.FC = () => {
           const progressPct = downloadProgress[track.id];
           const isDownloading = progressPct !== undefined;
           const trackDuration = durations[track.id] || track.durationSec;
-          const trackElapsed = isThisActive ? Math.min(currentTime, trackDuration) : 0;
+          const trackElapsed = isThisActive
+            ? trackDuration > 0 ? Math.min(currentTime, trackDuration) : currentTime
+            : 0;
 
           return (
             <article
@@ -473,7 +479,7 @@ export const AdhanView: React.FC = () => {
                 </div>
                 <div className="flex items-center justify-between text-[11px] font-medium tabular-nums text-[#5C6B63] dark:text-[#8DA399]" dir="ltr">
                   <span>{formatAdhanTime(trackElapsed)}</span>
-                  <span>{formatAdhanTime(trackDuration)}</span>
+                  <span>{trackDuration > 0 ? formatAdhanTime(trackDuration) : '--:--'}</span>
                 </div>
               </div>
 
@@ -559,7 +565,7 @@ export const AdhanView: React.FC = () => {
           ملاحظة عن التسجيلات والعمل بدون إنترنت
         </p>
         <p>
-          التسجيلان بصوت الشيخ ناصر الدين الطوبار (رحمه الله) من تسجيله الأصلي، ويمكنك حفظهما داخل ذاكرة التطبيق للعمل فورًا دون الحاجة إلى إنترنت. كما يُحفظ اختيارك للأذان الافتراضي تلقائيًا لاستخدامه عند تفعيل تنبيه الأذان، مع بقاء مشغل القرآن وجميع القراء والإذاعات الأخرى كما هي دون أي تغيير.
+          اختر أذان الشيخ عبد الباسط عبد الصمد أو الأذان المختصر، وجرّبهما أو احفظهما داخل ذاكرة التطبيق للعمل دون إنترنت. يُستخدم اختيارك تلقائيًا في تنبيهات الأذان على Android والويب، مع بقاء تسجيل الشيخ ناصر الدين الطوبار متاحًا.
         </p>
       </section>
     </div>

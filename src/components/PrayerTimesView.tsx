@@ -9,8 +9,16 @@ import {
   PRAYER_CITIES,
   PrayerTimesData,
 } from '../lib/prayer';
-import { speakAdhanTakbeer } from '../lib/speech';
 import { getDeviceLocation } from '../lib/location';
+import {
+  DEFAULT_ADHAN_STORAGE_KEY,
+  getAdhanTrack,
+  getDefaultAdhanType,
+  playDefaultAdhanAudio,
+  setDefaultAdhanType,
+} from '../lib/adhanAudio';
+import { syncPrayerWidget } from '../lib/prayerWidget';
+import { STORAGE_CHANGED_EVENT } from '../lib/storage';
 import { AppSettings } from '../types';
 
 interface Props {
@@ -25,6 +33,8 @@ export const PrayerTimesView: React.FC<Props> = ({ settings, onUpdateSettings })
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const [showWidgetHelp, setShowWidgetHelp] = useState(false);
+  const [defaultAdhan, setDefaultAdhan] = useState(() => getDefaultAdhanType());
+  const [adhanTestError, setAdhanTestError] = useState<string | null>(null);
   const pushedHelpRef = useRef(false);
 
   useEffect(() => {
@@ -38,6 +48,27 @@ export const PrayerTimesView: React.FC<Props> = ({ settings, onUpdateSettings })
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  useEffect(() => {
+    const onStorageChanged = (event: Event) => {
+      const key = (event as CustomEvent<{ key?: string }>).detail?.key;
+      if (key === DEFAULT_ADHAN_STORAGE_KEY) setDefaultAdhan(getDefaultAdhanType());
+    };
+    window.addEventListener(STORAGE_CHANGED_EVENT, onStorageChanged);
+    return () => window.removeEventListener(STORAGE_CHANGED_EVENT, onStorageChanged);
+  }, []);
+
+  const selectedAdhan = getAdhanTrack(defaultAdhan);
+  const testSelectedAdhan = async () => {
+    const played = await playDefaultAdhanAudio(settings.notifications.adhanVolume);
+    setAdhanTestError(
+      played ? null : 'تعذر تشغيل ملف الأذان. تحقق من الاتصال أو حمّل التسجيل للعمل دون إنترنت.'
+    );
+  };
+  const selectDefaultAdhan = (type: 'full' | 'short') => {
+    setDefaultAdhan(type);
+    setDefaultAdhanType(type);
+  };
 
   const openWidgetHelp = () => {
     if (!pushedHelpRef.current) {
@@ -61,6 +92,7 @@ export const PrayerTimesView: React.FC<Props> = ({ settings, onUpdateSettings })
     try {
       const res = await fetchPrayerTimes(settings);
       setData(res);
+      void syncPrayerWidget(res, settings);
     } catch {
       setError('تعذر جلب مواقيت الصلاة. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.');
     } finally {
@@ -160,7 +192,7 @@ export const PrayerTimesView: React.FC<Props> = ({ settings, onUpdateSettings })
         </div>
       </section>
 
-      {/* Quick Adhan ("الله أكبر") Toggle + Home-Screen Prayer Shortcut Card (#38) */}
+      {/* Adhan notification audio + home-screen prayer widget help */}
       <section className="p-4 rounded-2xl bg-[#FFFCF5] dark:bg-[#102820] border border-[#E5DCC6] dark:border-[#1E4739] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -169,14 +201,27 @@ export const PrayerTimesView: React.FC<Props> = ({ settings, onUpdateSettings })
             ) : (
               <VolumeX className="w-4 h-4 text-[#5C6B63]" />
             )}
-            <span className="text-xs font-bold text-[#0E3B2E] dark:text-[#F7F2E7]">
-              الأذان المختصر («الله أكبر» فقط)
-            </span>
+            <div>
+              <div className="text-xs font-bold text-[#0E3B2E] dark:text-[#F7F2E7]">
+                صوت الأذان للإشعارات
+              </div>
+              <select
+                value={defaultAdhan}
+                onChange={(event) =>
+                  selectDefaultAdhan(event.target.value === 'short' ? 'short' : 'full')
+                }
+                aria-label="اختيار صوت الأذان للإشعارات"
+                className="mt-1 max-w-full rounded-lg border border-[#E5DCC6] dark:border-[#1E4739] bg-transparent px-2 py-1 text-[11px] text-[#5C6B63] dark:text-[#DFCFA9]"
+              >
+                <option value="full">أذان الشيخ عبد الباسط عبد الصمد</option>
+                <option value="short">أذان مختصر (الله أكبر الله أكبر فقط)</option>
+              </select>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => speakAdhanTakbeer(settings.notifications.adhanVolume)}
+              onClick={() => void testSelectedAdhan()}
               className="px-2.5 min-h-[32px] rounded-lg border border-[#E5DCC6] dark:border-[#1E4739] text-[11px] font-semibold text-[#0E3B2E] dark:text-[#DFCFA9] cursor-pointer"
             >
               تجربة
@@ -202,6 +247,11 @@ export const PrayerTimesView: React.FC<Props> = ({ settings, onUpdateSettings })
             </button>
           </div>
         </div>
+        {adhanTestError && (
+          <p role="alert" className="text-xs text-red-700 dark:text-red-300">
+            {adhanTestError}
+          </p>
+        )}
 
         <button
           type="button"
