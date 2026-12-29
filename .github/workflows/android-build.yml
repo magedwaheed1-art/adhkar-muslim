@@ -38,61 +38,36 @@ jobs:
 
       - name: Setup Fullscreen, Back Button & Widgets
         run: |
-          mkdir -p android/app/src/main/res/layout
-          mkdir -p android/app/src/main/res/xml
-          mkdir -p android/app/src/main/res/drawable
-          mkdir -p android/app/src/main/java/com/maged/adhkarmuslim
+          mkdir -p android/app/src/main/res/{layout,xml,drawable} android/app/src/main/java/com/maged/adhkarmuslim
 
           cat << 'EOF' > android/app/src/main/java/com/maged/adhkarmuslim/MainActivity.java
           package com.maged.adhkarmuslim;
-
           import android.os.Bundle;
           import androidx.activity.OnBackPressedCallback;
-          import androidx.core.view.WindowCompat;
-          import androidx.core.view.WindowInsetsCompat;
-          import androidx.core.view.WindowInsetsControllerCompat;
+          import androidx.core.view.*;
           import com.getcapacitor.BridgeActivity;
-
           public class MainActivity extends BridgeActivity {
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   hideSystemUI();
-
                   getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
                       @Override
                       public void handleOnBackPressed() {
                           if (getBridge() != null && getBridge().getWebView() != null) {
-                              getBridge().getWebView().evaluateJavascript(
-                                  "(function() { if (window.history.length > 1) { window.history.back(); return true; } return false; })()",
-                                  value -> {
-                                      if ("false".equals(value)) {
-                                          setEnabled(false);
-                                          getOnBackPressedDispatcher().onBackPressed();
-                                      }
-                                  }
-                              );
-                          } else {
-                              setEnabled(false);
-                              getOnBackPressedDispatcher().onBackPressed();
-                          }
+                              getBridge().getWebView().evaluateJavascript("(function(){if(window.history.length>1){window.history.back();return true;}return false;})()", v -> {
+                                  if ("false".equals(v)) { setEnabled(false); getOnBackPressedDispatcher().onBackPressed(); }
+                              });
+                          } else { setEnabled(false); getOnBackPressedDispatcher().onBackPressed(); }
                       }
                   });
               }
-
               @Override
-              public void onWindowFocusChanged(boolean hasFocus) {
-                  super.onWindowFocusChanged(hasFocus);
-                  if (hasFocus) hideSystemUI();
-              }
-
+              public void onWindowFocusChanged(boolean hasFocus) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideSystemUI(); }
               private void hideSystemUI() {
                   WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-                  WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-                  if (controller != null) {
-                      controller.hide(WindowInsetsCompat.Type.systemBars());
-                      controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-                  }
+                  WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                  if (c != null) { c.hide(WindowInsetsCompat.Type.systemBars()); c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); }
               }
           }
           EOF
@@ -100,133 +75,83 @@ jobs:
           cat << 'EOF' > android/app/src/main/res/drawable/tasbih_circle_bg.xml
           <?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://android.com" android:shape="oval">
-              <solid android:color="#0F3D2E"/>
-              <stroke android:width="4dp" android:color="#D4AF37"/>
+              <solid android:color="#0F3D2E"/><stroke android:width="4dp" android:color="#D4AF37"/>
           </shape>
           EOF
 
           cat << 'EOF' > android/app/src/main/res/drawable/prayer_card_bg.xml
           <?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://android.com">
-              <solid android:color="#0F3D2E"/>
-              <corners android:radius="18dp"/>
-              <stroke android:width="1.5dp" android:color="#D4AF37"/>
+              <solid android:color="#0F3D2E"/><corners android:radius="18dp"/><stroke android:width="1.5dp" android:color="#D4AF37"/>
           </shape>
           EOF
 
           cat << 'EOF' > android/app/src/main/res/layout/tasbih_widget.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <RelativeLayout xmlns:android="http://android.com"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:padding="4dp">
-              <LinearLayout
-                  android:id="@+id/tasbih_btn"
-                  android:layout_width="130dp"
-                  android:layout_height="130dp"
-                  android:layout_centerInParent="true"
-                  android:background="@drawable/tasbih_circle_bg"
-                  android:orientation="vertical"
-                  android:gravity="center">
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="سُبْحَانَ اللَّهِ"
-                      android:textColor="#D4AF37"
-                      android:textSize="12sp"
-                      android:textStyle="bold"/>
-                  <TextView
-                      android:id="@+id/tasbih_count"
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="0"
-                      android:textColor="#FFFFFF"
-                      android:textSize="32sp"
-                      android:textStyle="bold"/>
-                  <TextView
-                      android:id="@+id/tasbih_reset"
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="تصفير ↺"
-                      android:textColor="#A7F3D0"
-                      android:textSize="11sp"
-                      android:padding="4dp"/>
+          <RelativeLayout xmlns:android="http://android.com" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="4dp">
+              <LinearLayout android:id="@+id/tasbih_btn" android:layout_width="130dp" android:layout_height="130dp" android:layout_centerInParent="true" android:background="@drawable/tasbih_circle_bg" android:orientation="vertical" android:gravity="center">
+                  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="سُبْحَانَ اللَّهِ" android:textColor="#D4AF37" android:textSize="12sp" android:textStyle="bold"/>
+                  <TextView android:id="@+id/tasbih_count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="#FFFFFF" android:textSize="32sp" android:textStyle="bold"/>
+                  <TextView android:id="@+id/tasbih_reset" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="تصفير ↺" android:textColor="#A7F3D0" android:textSize="11sp" android:padding="4dp"/>
               </LinearLayout>
           </RelativeLayout>
           EOF
 
           cat << 'EOF' > android/app/src/main/res/layout/prayer_widget.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://android.com"
-              android:id="@+id/prayer_widget_root"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:background="@drawable/prayer_card_bg"
-              android:orientation="vertical"
-              android:padding="14dp"
-              android:gravity="center_vertical">
-              <LinearLayout
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:orientation="horizontal"
-                  android:gravity="center_vertical">
-                  <TextView
-                      android:layout_width="0dp"
-                      android:layout_height="wrap_content"
-                      android:layout_weight="1"
-                      android:text="الطريق إلى الجنة"
-                      android:textColor="#FFFFFF"
-                      android:textSize="17sp"
-                      android:textStyle="bold"/>
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="أذكار للمسلم"
-                      android:textColor="#D4AF37"
-                      android:textSize="12sp"
-                      android:textStyle="bold"/>
+          <LinearLayout xmlns:android="http://android.com" android:id="@+id/prayer_widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/prayer_card_bg" android:orientation="vertical" android:padding="14dp" android:gravity="center_vertical">
+              <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                  <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الطريق إلى الجنة" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold"/>
+                  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="أذكار للمسلم" android:textColor="#D4AF37" android:textSize="12sp" android:textStyle="bold"/>
               </LinearLayout>
-              <TextView
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:text="اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ"
-                  android:textColor="#E2E8F0"
-                  android:textSize="13sp"
-                  android:layout_marginTop="6dp"
-                  android:layout_marginBottom="8dp"/>
-              <TextView
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:text="اضغط لفتح مواقيت الصلاة والأذكار ←"
-                  android:textColor="#D4AF37"
-                  android:textSize="11sp"
-                  android:gravity="end"/>
+              <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ" android:textColor="#E2E8F0" android:textSize="13sp" android:layout_marginTop="6dp" android:layout_marginBottom="8dp"/>
+              <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="اضغط لفتح مواقيت الصلاة والأذكار ←" android:textColor="#D4AF37" android:textSize="11sp" android:gravity="end"/>
           </LinearLayout>
           EOF
 
           cat << 'EOF' > android/app/src/main/res/xml/tasbih_widget_info.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="http://android.com"
-              android:minWidth="110dp"
-              android:minHeight="110dp"
-              android:updatePeriodMillis="0"
-              android:initialLayout="@layout/tasbih_widget"
-              android:resizeMode="horizontal|vertical"
-              android:widgetCategory="home_screen"/>
+          <appwidget-provider xmlns:android="http://android.com" android:minWidth="110dp" android:minHeight="110dp" android:updatePeriodMillis="0" android:initialLayout="@layout/tasbih_widget" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"/>
           EOF
 
           cat << 'EOF' > android/app/src/main/res/xml/prayer_widget_info.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="http://android.com"
-              android:minWidth="250dp"
-              android:minHeight="110dp"
-              android:updatePeriodMillis="1800000"
-              android:initialLayout="@layout/prayer_widget"
-              android:resizeMode="horizontal|vertical"
-              android:widgetCategory="home_screen"/>
+          <appwidget-provider xmlns:android="http://android.com" android:minWidth="250dp" android:minHeight="110dp" android:updatePeriodMillis="1800000" android:initialLayout="@layout/prayer_widget" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"/>
           EOF
 
           cat << 'EOF' > android/app/src/main/java/com/maged/adhkarmuslim/TasbihWidget.java
           package com.maged.adhkarmuslim;
-
           import android.app.PendingIntent;
+          import android.appwidget.*;
+          import android.content.*;
+          import android.widget.RemoteViews;
+          public class TasbihWidget extends AppWidgetProvider {
+              private static final String INC = "com.maged.adhkarmuslim.INC", RST = "com.maged.adhkarmuslim.RST";
+              static void updateAppWidget(Context c, AppWidgetManager m, int id) {
+                  int count = c.getSharedPreferences("TasbihPrefs", Context.MODE_PRIVATE).getInt("count", 0);
+                  RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.tasbih_widget);
+                  v.setTextViewText(R.id.tasbih_count, String.valueOf(count));
+                  Intent i1 = new Intent(c, TasbihWidget.class).setAction(INC);
+                  v.setOnClickPendingIntent(R.id.tasbih_btn, PendingIntent.getBroadcast(c, 0, i1, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+                  Intent i2 = new Intent(c, TasbihWidget.class).setAction(RST);
+                  v.setOnClickPendingIntent(R.id.tasbih_reset, PendingIntent.getBroadcast(c, 1, i2, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+                  m.updateAppWidget(id, v);
+              }
+              @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { for (int id : ids) updateAppWidget(c, m, id); }
+              @Override public void onReceive(Context c, Intent i) {
+                  super.onReceive(c, i);
+                  if (INC.equals(i.getAction()) || RST.equals(i.getAction())) {
+                      SharedPreferences p = c.getSharedPreferences("TasbihPrefs", Context.MODE_PRIVATE);
+                      int cnt = INC.equals(i.getAction()) ? p.getInt("count", 0) + 1 : 0;
+                      p.edit().putInt("count", cnt).apply();
+                      AppWidgetManager m = AppWidgetManager.getInstance(c);
+                      onUpdate(c, m, m.getAppWidgetIds(new ComponentName(c, TasbihWidget.class)));
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > android/app/src/main/java/com/maged/adhkarmuslim/PrayerWidget.java
+          package com.maged.adhkarmuslim;
+          import android.app.PendingIntent;
+          import android.appwidget.*;
