@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Compass, MapPin, Navigation } from 'lucide-react';
 import { toArabicDigits } from '../lib/storage';
+import { getDeviceLocation } from '../lib/location';
 import { AppSettings } from '../types';
 
 const KAABA_LAT = 21.4225;
@@ -135,25 +136,19 @@ export const QiblaView: React.FC<Props> = ({ settings, onUpdateSettings }) => {
   };
 
   const handleUseGps = () => {
-    if (!navigator.geolocation) {
-      setStatusMsg('المتصفح لا يدعم تحديد الموقع الجغرافي.');
-      return;
-    }
     setStatusMsg('جاري تحديد موقعك بدقة...');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
+    void getDeviceLocation()
+      .then((coords) => {
         onUpdateSettings({
           ...settings,
           useGps: true,
-          coords: { lat: pos.coords.latitude, lng: pos.coords.longitude },
+          coords,
         });
         setStatusMsg('تم تحديث موقعك وحساب اتجاه القبلة بدقة.');
-      },
-      () => {
+      })
+      .catch(() => {
         setStatusMsg('تعذر تحديد الموقع الجغرافي. تأكد من السماح بالإذن أو اختر مدينتك من الإعدادات.');
-      },
-      { timeout: 10000 }
-    );
+      });
   };
 
   return (

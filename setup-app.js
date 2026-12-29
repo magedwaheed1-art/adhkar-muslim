@@ -10,6 +10,28 @@ dirs.forEach(d => fs.mkdirSync(d, { recursive: true }));
 
 const ns = 'http://schemas.android.com/apk/res/android';
 
+const variablesGradlePath = 'android/variables.gradle';
+let variablesGradle = fs.readFileSync(variablesGradlePath, 'utf8');
+if (!/targetSdkVersion\s*=\s*\d+/.test(variablesGradle)) {
+    throw new Error(`targetSdkVersion was not found in ${variablesGradlePath}`);
+}
+variablesGradle = variablesGradle.replace(/targetSdkVersion\s*=\s*\d+/, 'targetSdkVersion = 36');
+fs.writeFileSync(variablesGradlePath, variablesGradle);
+
+const appBuildGradlePath = 'android/app/build.gradle';
+let appBuildGradle = fs.readFileSync(appBuildGradlePath, 'utf8');
+if (!/targetSdkVersion\s+rootProject\.ext\.targetSdkVersion/.test(appBuildGradle)) {
+    const minSdkSetting = 'minSdkVersion rootProject.ext.minSdkVersion';
+    if (!appBuildGradle.includes(minSdkSetting)) {
+        throw new Error(`minSdkVersion was not found in ${appBuildGradlePath}`);
+    }
+    appBuildGradle = appBuildGradle.replace(
+        minSdkSetting,
+        `${minSdkSetting}\n        targetSdkVersion rootProject.ext.targetSdkVersion`
+    );
+}
+fs.writeFileSync(appBuildGradlePath, appBuildGradle);
+
 
 // 1. إصلاح الشاشة الكاملة + زر الرجوع خطوة بخطوة
 fs.writeFileSync('android/app/src/main/java/com/maged/adhkarmuslim/MainActivity.java', `package com.maged.adhkarmuslim;
@@ -176,10 +198,21 @@ public class PrayerWidget extends AppWidgetProvider {
 }`);
 
 let manifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
+for (const permission of [
+    'android.permission.ACCESS_COARSE_LOCATION',
+    'android.permission.ACCESS_FINE_LOCATION',
+]) {
+    if (!manifest.includes(`android:name="${permission}"`)) {
+        manifest = manifest.replace(
+            '</manifest>',
+            `    <uses-permission android:name="${permission}" />\n</manifest>`
+        );
+    }
+}
 const widgetsXml = `<receiver android:name=".TasbihWidget" android:exported="true" android:label="السبحة الإلكترونية"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="com.maged.adhkarmuslim.INC"/><action android:name="com.maged.adhkarmuslim.RST"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/tasbih_info"/></receiver><receiver android:name=".PrayerWidget" android:exported="true" android:label="الطريق إلى الجنة"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/prayer_info"/></receiver></application>`;
 
 if (!manifest.includes('TasbihWidget')) {
     manifest = manifest.replace('</application>', widgetsXml);
-    fs.writeFileSync('android/app/src/main/AndroidManifest.xml', manifest);
 }
+fs.writeFileSync('android/app/src/main/AndroidManifest.xml', manifest);
 console.log('All fixed!');
