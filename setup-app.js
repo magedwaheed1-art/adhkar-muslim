@@ -166,4 +166,3 @@ const widgetsXml = `
     </receiver>
     <receiver android:name=".PrayerWidget" android:exported="true" android:label="الطريق إلى الجنة">
         <intent-filter>
-            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
