@@ -36,20 +36,17 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Configure Fullscreen, Back Button & Native Widgets
+      - name: Setup Fullscreen, Back Button & Widgets
         run: |
           mkdir -p android/app/src/main/res/layout
           mkdir -p android/app/src/main/res/xml
           mkdir -p android/app/src/main/res/drawable
           mkdir -p android/app/src/main/java/com/maged/adhkarmuslim
 
-          # 1. MainActivity: Fullscreen + Back Button
           cat << 'EOF' > android/app/src/main/java/com/maged/adhkarmuslim/MainActivity.java
           package com.maged.adhkarmuslim;
 
           import android.os.Bundle;
-          import android.view.View;
-          import android.view.WindowManager;
           import androidx.activity.OnBackPressedCallback;
           import androidx.core.view.WindowCompat;
           import androidx.core.view.WindowInsetsCompat;
@@ -86,9 +83,7 @@ jobs:
               @Override
               public void onWindowFocusChanged(boolean hasFocus) {
                   super.onWindowFocusChanged(hasFocus);
-                  if (hasFocus) {
-                      hideSystemUI();
-                  }
+                  if (hasFocus) hideSystemUI();
               }
 
               private void hideSystemUI() {
@@ -102,35 +97,29 @@ jobs:
           }
           EOF
 
-          # 2. Python script to safely generate XML & Manifest without URL issues
-          python3 - << 'PYEOF'
-          ns = "http://android.com"
-
-          # Tasbih Circle Background
-          with open("android/app/src/main/res/drawable/tasbih_circle_bg.xml", "w") as f:
-              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="{ns}" android:shape="oval">
+          cat << 'EOF' > android/app/src/main/res/drawable/tasbih_circle_bg.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://android.com" android:shape="oval">
               <solid android:color="#0F3D2E"/>
               <stroke android:width="4dp" android:color="#D4AF37"/>
-          </shape>''')
+          </shape>
+          EOF
 
-          # Prayer Card Background
-          with open("android/app/src/main/res/drawable/prayer_card_bg.xml", "w") as f:
-              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="{ns}">
+          cat << 'EOF' > android/app/src/main/res/drawable/prayer_card_bg.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://android.com">
               <solid android:color="#0F3D2E"/>
               <corners android:radius="18dp"/>
               <stroke android:width="1.5dp" android:color="#D4AF37"/>
-          </shape>''')
+          </shape>
+          EOF
 
-          # Tasbih Widget Layout
-          with open("android/app/src/main/res/layout/tasbih_widget.xml", "w") as f:
-              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
-          <RelativeLayout xmlns:android="{ns}"
+          cat << 'EOF' > android/app/src/main/res/layout/tasbih_widget.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <RelativeLayout xmlns:android="http://android.com"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
               android:padding="4dp">
-
               <LinearLayout
                   android:id="@+id/tasbih_btn"
                   android:layout_width="130dp"
@@ -139,7 +128,6 @@ jobs:
                   android:background="@drawable/tasbih_circle_bg"
                   android:orientation="vertical"
                   android:gravity="center">
-
                   <TextView
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
@@ -147,7 +135,6 @@ jobs:
                       android:textColor="#D4AF37"
                       android:textSize="12sp"
                       android:textStyle="bold"/>
-
                   <TextView
                       android:id="@+id/tasbih_count"
                       android:layout_width="wrap_content"
@@ -155,10 +142,7 @@ jobs:
                       android:text="0"
                       android:textColor="#FFFFFF"
                       android:textSize="32sp"
-                      android:textStyle="bold"
-                      android:layout_marginTop="2dp"
-                      android:layout_marginBottom="2dp"/>
-
+                      android:textStyle="bold"/>
                   <TextView
                       android:id="@+id/tasbih_reset"
                       android:layout_width="wrap_content"
@@ -168,12 +152,12 @@ jobs:
                       android:textSize="11sp"
                       android:padding="4dp"/>
               </LinearLayout>
-          </RelativeLayout>''')
+          </RelativeLayout>
+          EOF
 
-          # Prayer (Tariq ila Al-Jannah) Widget Layout
-          with open("android/app/src/main/res/layout/prayer_widget.xml", "w") as f:
-              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="{ns}"
+          cat << 'EOF' > android/app/src/main/res/layout/prayer_widget.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://android.com"
               android:id="@+id/prayer_widget_root"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
@@ -181,13 +165,11 @@ jobs:
               android:orientation="vertical"
               android:padding="14dp"
               android:gravity="center_vertical">
-
               <LinearLayout
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:orientation="horizontal"
                   android:gravity="center_vertical">
-
                   <TextView
                       android:layout_width="0dp"
                       android:layout_height="wrap_content"
@@ -196,7 +178,6 @@ jobs:
                       android:textColor="#FFFFFF"
                       android:textSize="17sp"
                       android:textStyle="bold"/>
-
                   <TextView
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
@@ -205,9 +186,7 @@ jobs:
                       android:textSize="12sp"
                       android:textStyle="bold"/>
               </LinearLayout>
-
               <TextView
-                  android:id="@+id/widget_dhikr_line"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:text="اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ"
@@ -215,7 +194,6 @@ jobs:
                   android:textSize="13sp"
                   android:layout_marginTop="6dp"
                   android:layout_marginBottom="8dp"/>
-
               <TextView
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
@@ -223,17 +201,29 @@ jobs:
                   android:textColor="#D4AF37"
                   android:textSize="11sp"
                   android:gravity="end"/>
-          </LinearLayout>''')
+          </LinearLayout>
+          EOF
 
-          # Widget Info XMLs
-          with open("android/app/src/main/res/xml/tasbih_widget_info.xml", "w") as f:
-              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="{ns}"
+          cat << 'EOF' > android/app/src/main/res/xml/tasbih_widget_info.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://android.com"
               android:minWidth="110dp"
               android:minHeight="110dp"
               android:updatePeriodMillis="0"
               android:initialLayout="@layout/tasbih_widget"
               android:resizeMode="horizontal|vertical"
-              android:widgetCategory="home_screen"/>''')
+              android:widgetCategory="home_screen"/>
+          EOF
 
-          with open("android/app/src/main/res/xml/prayer_widget_info.xml", "w") as f:
+          cat << 'EOF' > android/app/src/main/res/xml/prayer_widget_info.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://android.com"
+              android:minWidth="250dp"
+              android:minHeight="110dp"
+              android:updatePeriodMillis="1800000"
+              android:initialLayout="@layout/prayer_widget"
+              android:resizeMode="horizontal|vertical"
+              android:widgetCategory="home_screen"/>
+          EOF
+
+          cat << 'EOF' > android/app/src/main/java/com/maged/adhkarmuslim/TasbihWidget.java
