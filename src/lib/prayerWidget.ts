@@ -7,6 +7,7 @@ interface PrayerWidgetPlugin {
     useGps: boolean;
     coords: AppSettings['coords'];
     city: string;
+    cityLabel: string;
     country: string;
     method: number;
     hijriDate: string;
@@ -26,6 +27,7 @@ export async function syncPrayerWidget(
       useGps: settings.useGps,
       coords: settings.coords,
       city: settings.city,
+      cityLabel: data.cityLabel,
       country: settings.country,
       method: settings.calculationMethod,
       hijriDate: data.hijriDate,

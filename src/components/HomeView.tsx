@@ -32,8 +32,8 @@ import {
   toArabicDigits,
 } from '../lib/storage';
 import { AppRoute, AppSettings, DailyAyah, HadithItem } from '../types';
+import { AppDownloadCard } from './AppDownloadCard';
 import { DailyStoriesStrip } from './DailyStoriesStrip';
-import { PWAInstallButton } from './PWAInstallButton';
 
 const dailyAyahs = dailyAyahsRaw as DailyAyah[];
 const hadiths = hadithsRaw as HadithItem[];
@@ -227,6 +227,7 @@ export const HomeView: React.FC<Props> = ({
     <div className="space-y-4">
       {/* 1) Instagram-style Daily Stories Strip at the very top (#38) */}
       <DailyStoriesStrip />
+      <AppDownloadCard />
 
       {/* 2) Super-Compact Hero + Small Next Prayer Countdown Card (#38) + All 6 Prayers Strip */}
       <section className="space-y-2">
@@ -396,9 +397,6 @@ export const HomeView: React.FC<Props> = ({
           <ChevronLeft className="w-4 h-4 text-[#0E3B2E] dark:text-[#DFCFA9] shrink-0" />
         </button>
       )}
-
-      {/* In-App Install Prompt */}
-      <PWAInstallButton variant="card" />
 
       {/* Remaining App Sections */}
       <section>

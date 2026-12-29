@@ -147,8 +147,14 @@ fs.writeFileSync('android/app/src/main/res/drawable/tasbih_bg.xml', `<?xml versi
 
 fs.writeFileSync('android/app/src/main/res/drawable/prayer_bg.xml', `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="${ns}">
-    <solid android:color="#0E3B2E"/><corners android:radius="18dp"/><stroke android:width="1.5dp" android:color="#B89348"/>
+    <gradient android:startColor="#0B3B2D" android:endColor="#145340" android:angle="135"/>
+    <corners android:radius="24dp"/><stroke android:width="1dp" android:color="#66DFCFA9"/>
 </shape>`);
+fs.writeFileSync('android/app/src/main/res/drawable/prayer_next_bg.xml', `<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="${ns}">
+    <item><shape><solid android:color="#24DFCFA9"/><corners android:radius="14dp"/><stroke android:width="4dp" android:color="#55DFCFA9"/></shape></item>
+    <item android:left="3dp" android:top="3dp" android:right="3dp" android:bottom="3dp"><shape><solid android:color="#180B3026"/><corners android:radius="11dp"/><stroke android:width="1dp" android:color="#DFCFA9"/></shape></item>
+</layer-list>`);
 
 fs.writeFileSync('android/app/src/main/res/layout/tasbih_widget.xml', `<?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="${ns}" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="4dp">
@@ -161,29 +167,33 @@ fs.writeFileSync('android/app/src/main/res/layout/tasbih_widget.xml', `<?xml ver
 
 fs.writeFileSync('android/app/src/main/res/layout/prayer_widget.xml', `<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="${ns}" android:id="@+id/prayer_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/prayer_bg" android:orientation="vertical" android:padding="12dp">
-    <TextView android:id="@+id/prayer_hijri_date" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="مواقيت الصلاة · جارٍ التحديث" android:textColor="#DFCFA9" android:textSize="12sp" android:textStyle="bold" android:gravity="center"/>
-    <TextView android:id="@+id/prayer_next_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="الصلاة القادمة" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" android:gravity="center" android:layout_marginTop="3dp"/>
-    <Chronometer android:id="@+id/prayer_countdown" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--:--" android:textColor="#A7F3D0" android:textSize="20sp" android:textStyle="bold" android:gravity="center" android:layout_marginBottom="6dp"/>
-    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#5577A78E"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:paddingBottom="5dp">
+        <TextView android:id="@+id/prayer_city" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="مواقيت الصلاة" android:textColor="#FFFCF5" android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:ellipsize="end"/>
+        <TextView android:id="@+id/prayer_hijri_date" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="التاريخ الهجري" android:textColor="#DFCFA9" android:textSize="10sp" android:gravity="center" android:layout_marginTop="1dp"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:background="@drawable/prayer_next_bg" android:paddingHorizontal="10dp" android:paddingVertical="5dp">
+        <TextView android:id="@+id/prayer_next_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="الصلاة القادمة" android:textColor="#FFFCF5" android:textSize="12sp" android:textStyle="bold" android:gravity="center"/>
+        <Chronometer android:id="@+id/prayer_countdown" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="--:--:--" android:textColor="#DFCFA9" android:textSize="19sp" android:textStyle="bold" android:gravity="center"/>
+    </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الفجر" android:textColor="#FFFFFF" android:textSize="13sp"/>
+        <LinearLayout android:id="@+id/prayer_row_fajr" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:paddingHorizontal="8dp">
+            <TextView android:id="@+id/prayer_label_fajr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الفجر" android:textColor="#FFFCF5" android:textSize="12sp"/>
             <TextView android:id="@+id/prayer_fajr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#DFCFA9" android:textSize="13sp" android:textStyle="bold"/>
         </LinearLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الظهر" android:textColor="#FFFFFF" android:textSize="13sp"/>
+        <LinearLayout android:id="@+id/prayer_row_dhuhr" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:paddingHorizontal="8dp">
+            <TextView android:id="@+id/prayer_label_dhuhr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الظهر" android:textColor="#FFFCF5" android:textSize="12sp"/>
             <TextView android:id="@+id/prayer_dhuhr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#DFCFA9" android:textSize="13sp" android:textStyle="bold"/>
         </LinearLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="العصر" android:textColor="#FFFFFF" android:textSize="13sp"/>
+        <LinearLayout android:id="@+id/prayer_row_asr" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:paddingHorizontal="8dp">
+            <TextView android:id="@+id/prayer_label_asr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="العصر" android:textColor="#FFFCF5" android:textSize="12sp"/>
             <TextView android:id="@+id/prayer_asr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#DFCFA9" android:textSize="13sp" android:textStyle="bold"/>
         </LinearLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="المغرب" android:textColor="#FFFFFF" android:textSize="13sp"/>
+        <LinearLayout android:id="@+id/prayer_row_maghrib" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:paddingHorizontal="8dp">
+            <TextView android:id="@+id/prayer_label_maghrib" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="المغرب" android:textColor="#FFFCF5" android:textSize="12sp"/>
             <TextView android:id="@+id/prayer_maghrib" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#DFCFA9" android:textSize="13sp" android:textStyle="bold"/>
         </LinearLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="العشاء" android:textColor="#FFFFFF" android:textSize="13sp"/>
+        <LinearLayout android:id="@+id/prayer_row_isha" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:paddingHorizontal="8dp">
+            <TextView android:id="@+id/prayer_label_isha" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="العشاء" android:textColor="#FFFCF5" android:textSize="12sp"/>
             <TextView android:id="@+id/prayer_isha" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#DFCFA9" android:textSize="13sp" android:textStyle="bold"/>
         </LinearLayout>
     </LinearLayout>
@@ -192,7 +202,7 @@ fs.writeFileSync('android/app/src/main/res/xml/tasbih_info.xml', `<?xml version=
 <appwidget-provider xmlns:android="${ns}" android:minWidth="110dp" android:minHeight="110dp" android:updatePeriodMillis="0" android:initialLayout="@layout/tasbih_widget" android:widgetCategory="home_screen"/>`);
 
 fs.writeFileSync('android/app/src/main/res/xml/prayer_info.xml', `<?xml version="1.0" encoding="utf-8"?>
-<appwidget-provider xmlns:android="${ns}" android:minWidth="250dp" android:minHeight="220dp" android:updatePeriodMillis="1800000" android:resizeMode="horizontal|vertical" android:initialLayout="@layout/prayer_widget" android:widgetCategory="home_screen"/>`);
+<appwidget-provider xmlns:android="${ns}" android:minWidth="260dp" android:minHeight="250dp" android:updatePeriodMillis="1800000" android:resizeMode="horizontal|vertical" android:initialLayout="@layout/prayer_widget" android:widgetCategory="home_screen"/>`);
 
 fs.writeFileSync('android/app/src/main/java/com/maged/adhkarmuslim/TasbihWidget.java', `package com.maged.adhkarmuslim;
 import android.app.PendingIntent;
@@ -249,6 +259,8 @@ public class PrayerWidget extends AppWidgetProvider {
     private static final String[] KEYS = {"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"};
     private static final String[] LABELS = {"الفجر", "الظهر", "العصر", "المغرب", "العشاء"};
     private static final int[] VIEW_IDS = {R.id.prayer_fajr, R.id.prayer_dhuhr, R.id.prayer_asr, R.id.prayer_maghrib, R.id.prayer_isha};
+    private static final int[] ROW_IDS = {R.id.prayer_row_fajr, R.id.prayer_row_dhuhr, R.id.prayer_row_asr, R.id.prayer_row_maghrib, R.id.prayer_row_isha};
+    private static final int[] LABEL_IDS = {R.id.prayer_label_fajr, R.id.prayer_label_dhuhr, R.id.prayer_label_asr, R.id.prayer_label_maghrib, R.id.prayer_label_isha};
     public static final String ACTION_REFRESH = "com.maged.adhkarmuslim.PRAYER_WIDGET_REFRESH";
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
@@ -333,6 +345,7 @@ public class PrayerWidget extends AppWidgetProvider {
         for (int id : ids) {
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.prayer_widget);
             v.setOnClickPendingIntent(R.id.prayer_root, PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
+            v.setTextViewText(R.id.prayer_city, prefs.getString("cityLabel", prefs.getString("city", "مواقيت الصلاة")));
             v.setTextViewText(R.id.prayer_hijri_date, prefs.getString("hijriDate", "التاريخ الهجري"));
             for (int i = 0; i < KEYS.length; i++) {
                 v.setTextViewText(VIEW_IDS[i], formatTime(prefs.getString(KEYS[i], "")));
@@ -359,6 +372,11 @@ public class PrayerWidget extends AppWidgetProvider {
     }
 
     private static void setNextPrayer(Context c, RemoteViews views, android.content.SharedPreferences prefs) {
+        for (int i = 0; i < ROW_IDS.length; i++) {
+            views.setInt(ROW_IDS[i], "setBackgroundResource", android.R.color.transparent);
+            views.setTextColor(LABEL_IDS[i], android.graphics.Color.parseColor("#FFFCF5"));
+            views.setTextColor(VIEW_IDS[i], android.graphics.Color.parseColor("#DFCFA9"));
+        }
         Calendar now = Calendar.getInstance();
         Calendar next = null;
         int nextIndex = 0;
@@ -390,6 +408,9 @@ public class PrayerWidget extends AppWidgetProvider {
             next.set(Calendar.SECOND, 0);
             next.set(Calendar.MILLISECOND, 0);
         }
+        views.setInt(ROW_IDS[nextIndex], "setBackgroundResource", R.drawable.prayer_next_bg);
+        views.setTextColor(LABEL_IDS[nextIndex], android.graphics.Color.parseColor("#F0D99E"));
+        views.setTextColor(VIEW_IDS[nextIndex], android.graphics.Color.parseColor("#F0D99E"));
         AlarmManager alarms = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.getTimeInMillis(), refreshIntent(c));
         long remaining = Math.max(0, (next.getTimeInMillis() - System.currentTimeMillis()) / 1000);
@@ -428,6 +449,7 @@ public class PrayerWidgetPlugin extends Plugin {
         SharedPreferences.Editor editor = prefs.edit()
             .putBoolean("useGps", data.optBoolean("useGps", false) && coords != null)
             .putString("city", data.optString("city", "Cairo"))
+            .putString("cityLabel", data.optString("cityLabel", data.optString("city", "مواقيت الصلاة")))
             .putString("country", data.optString("country", "Egypt"))
             .putInt("method", data.optInt("method", 5))
             .putString("hijriDate", data.optString("hijriDate", "التاريخ الهجري"));

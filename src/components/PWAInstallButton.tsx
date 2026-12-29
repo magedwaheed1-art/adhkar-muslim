@@ -4,7 +4,7 @@ import { usePWAInstall } from '../hooks/usePWAInstall';
 import { getNavHistoryState, pushSubViewHistory } from '../lib/navHistory';
 
 interface Props {
-  variant?: 'button' | 'card';
+  variant?: 'button' | 'card' | 'download';
 }
 
 export const PWAInstallButton: React.FC<Props> = ({ variant = 'button' }) => {
@@ -53,7 +53,12 @@ export const PWAInstallButton: React.FC<Props> = ({ variant = 'button' }) => {
     openGuide();
   };
 
-  const buttonLabel = isIOS ? 'تثبيت على آيفون' : 'تثبيت التطبيق';
+  const buttonLabel =
+    variant === 'download'
+      ? 'أو التثبيت السريع عبر المتصفح'
+      : isIOS
+        ? 'تثبيت على آيفون'
+        : 'تثبيت التطبيق';
   const cardTitle = 'تثبيت تطبيق أذكار للمسلم على الهاتف';
   const cardSubtitle = isInstallable
     ? 'اضغط للتثبيت المباشر على الشاشة الرئيسية والعمل دون إنترنت'
@@ -88,7 +93,11 @@ export const PWAInstallButton: React.FC<Props> = ({ variant = 'button' }) => {
         <button
           type="button"
           onClick={handleClick}
-          className="inline-flex items-center gap-1.5 px-3 min-h-[40px] w-full justify-center rounded-xl bg-[#0E3B2E] text-[#F7F2E7] text-xs font-bold hover:bg-[#175943] transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+          className={`inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+            variant === 'download'
+              ? 'border border-white/30 bg-white/10 text-white backdrop-blur-md hover:bg-white/15 sm:w-auto sm:min-w-[210px]'
+              : 'bg-[#0E3B2E] text-[#F7F2E7] shadow-sm hover:bg-[#175943]'
+          }`}
         >
           {isIOS ? <Share className="w-4 h-4" /> : <Download className="w-4 h-4" />}
           <span>{buttonLabel}</span>
