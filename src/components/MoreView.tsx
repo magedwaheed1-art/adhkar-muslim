@@ -67,7 +67,7 @@ const GROUPS: {
       { id: 'prophetsStories', label: 'قصص الأنبياء', desc: 'قصص الأنبياء عليهم السلام بخط كبير ومريح للقراءة', icon: BookOpen },
       { id: 'islamicStories', label: 'قصص إسلامية', desc: 'قصص السيرة والصحابة مع المفضلة وتكبير الخط', icon: BookText },
       { id: 'prayer', label: 'مواقيت الصلاة', desc: 'توقيت مباشر حسب مدينتك أو موقعك', icon: Clock },
-      { id: 'adhan', label: 'الأذان', desc: 'الأذان الكامل للشيخ ناصر الدين الطوبار والأذان المختصر بدون نت', icon: Volume2 },
+      { id: 'adhan', label: 'الأذان', desc: 'أذان عبد الباسط والطوبار، والأذان المختصر للإشعارات', icon: Volume2 },
       { id: 'qibla', label: 'بوصلة القبلة', desc: 'تحديد اتجاه القبلة مع حركة الهاتف', icon: Compass },
       { id: 'duas', label: 'الأدعية الجاهزة', desc: 'أدعية الرزق، الشفاء، فك الكرب، والوالدين', icon: HandHeart },
       { id: 'ramadan', label: 'البرنامج الرمضاني والإمساكية', desc: 'جدول يومي من الفجر للتراويح وإمساكية رمضان ١٤٤٨ هـ', icon: Moon },

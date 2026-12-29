@@ -136,7 +136,7 @@ const MORE_SECTIONS: {
   { id: 'audio', title: 'الصوتيات والقرّاء', subtitle: 'ياسر سلامة (حدر) والمنشاوي', icon: Headphones },
   { id: 'radio', title: 'إذاعة القرآن', subtitle: 'بث مباشر ٢٤ ساعة', icon: Radio },
   { id: 'prayer', title: 'مواقيت الصلاة', subtitle: 'توقيت مباشر وأذان', icon: Clock },
-  { id: 'adhan', title: 'الأذان', subtitle: 'ناصر الدين الطوبار ومختصر', icon: Volume2 },
+  { id: 'adhan', title: 'الأذان', subtitle: 'عبد الباسط والطوبار والأذان المختصر', icon: Volume2 },
   { id: 'friday', title: 'سنن الجمعة', subtitle: 'قائمة أسبوعية وأحاديث', icon: Sun },
   { id: 'tracker', title: 'التتبع اليومي', subtitle: 'متابعة العبادات', icon: CheckSquare },
   { id: 'ramadan', title: 'البرنامج الرمضاني', subtitle: 'الفجر للتراويح وإمساكية', icon: Moon },

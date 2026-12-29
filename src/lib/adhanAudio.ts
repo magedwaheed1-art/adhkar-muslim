@@ -21,13 +21,13 @@ export const DEFAULT_ADHAN_STORAGE_KEY = 'majed_default_adhan_v1';
 export const ADHAN_TRACKS: AdhanTrack[] = [
   {
     id: 'full',
-    title: 'الأذان الكامل',
-    reciter: 'الشيخ ناصر الدين الطوبار',
-    subtitle: 'أذان الفجر — التسجيل الأصلي الكامل',
-    url: '/audio/adhan-nasr-tobar-full.mp3',
-    durationSec: 287.35,
-    approxSizeBytes: 1149514,
-    approxSizeLabel: '١٫١ م.ب',
+    title: 'أذان الشيخ عبد الباسط عبد الصمد',
+    reciter: 'الشيخ عبد الباسط عبد الصمد',
+    subtitle: 'الأذان الكامل — تسجيل مباشر من Internet Archive',
+    url: 'https://archive.org/download/Adhan-Abdul-Basit/Adhan%20Abdul%20Basit.mp3',
+    durationSec: 0,
+    approxSizeBytes: 0,
+    approxSizeLabel: 'الحجم يُحدّث عند التحميل',
     shortPreview: 'الله أكبر الله أكبر، الله أكبر الله أكبر ... الصلاة خيرٌ من النوم ... لا إله إلا الله',
     fullText: [
       'اللهُ أَكْبَرُ اللهُ أَكْبَرُ، اللهُ أَكْبَرُ اللهُ أَكْبَرُ',
@@ -35,20 +35,19 @@ export const ADHAN_TRACKS: AdhanTrack[] = [
       'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللهِ، أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللهِ',
       'حَيَّ عَلَى الصَّلَاةِ، حَيَّ عَلَى الصَّلَاةِ',
       'حَيَّ عَلَى الْفَلَاحِ، حَيَّ عَلَى الْفَلَاحِ',
-      'الصَّلَاةُ خَيْرٌ مِنَ النَّوْمِ، الصَّلَاةُ خَيْرٌ مِنَ النَّوْمِ',
       'اللهُ أَكْبَرُ اللهُ أَكْبَرُ',
       'لَا إِلٰهَ إِلَّا اللهُ',
     ].join('\n'),
   },
   {
     id: 'short',
-    title: 'الأذان المختصر',
-    reciter: 'الشيخ ناصر الدين الطوبار',
-    subtitle: 'التكبير الافتتاحي من التسجيل الأصلي',
-    url: '/audio/adhan-takbeer-short.mp3',
-    durationSec: 28.5,
-    approxSizeBytes: 229376,
-    approxSizeLabel: '٢٢٤ ك.ب',
+    title: 'أذان مختصر (الله أكبر الله أكبر فقط)',
+    reciter: 'تكبيرات الأذان',
+    subtitle: 'تسجيل التكبيرات المختصرة من Internet Archive',
+    url: 'https://archive.org/download/TakbiratAlEid/Takbirat.mp3',
+    durationSec: 0,
+    approxSizeBytes: 0,
+    approxSizeLabel: 'الحجم يُحدّث عند التحميل',
     shortPreview: 'الله أكبر الله أكبر، الله أكبر الله أكبر',
     fullText: 'اللهُ أَكْبَرُ اللهُ أَكْبَرُ، اللهُ أَكْبَرُ اللهُ أَكْبَرُ',
   },
@@ -69,7 +68,7 @@ export function getAdhanTrack(type: AdhanType): AdhanTrack {
 export function getDefaultAdhanType(): AdhanType {
   try {
     const raw = window.localStorage.getItem(DEFAULT_ADHAN_STORAGE_KEY);
-    return raw === 'short' ? 'short' : 'full';
+    return raw === 'short' ? raw : 'full';
   } catch {
     return 'full';
   }

@@ -29,6 +29,18 @@ jobs:
           npx cap sync android
           node setup-app.js
 
+      - name: Download Android adhan notification sounds
+        run: |
+          mkdir -p android/app/src/main/res/raw
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 --max-time 300 \
+            --output android/app/src/main/res/raw/adhan_abdulbasit.mp3 \
+            'https://archive.org/download/Adhan-Abdul-Basit/Adhan%20Abdul%20Basit.mp3'
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 --max-time 300 \
+            --output android/app/src/main/res/raw/adhan_short.mp3 \
+            'https://archive.org/download/TakbiratAlEid/Takbirat.mp3'
+          test -s android/app/src/main/res/raw/adhan_abdulbasit.mp3
+          test -s android/app/src/main/res/raw/adhan_short.mp3
+
       - name: Build APK
         run: |
           cd android
