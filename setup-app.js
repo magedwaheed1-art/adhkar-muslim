@@ -89,3 +89,61 @@ fs.writeFileSync('android/app/src/main/res/layout/prayer_widget.xml', `<?xml ver
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ" android:textColor="#E2E8F0" android:textSize="13sp" android:layout_marginTop="6dp"/>
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="اضغط لفتح التطبيق ←" android:textColor="#D4AF37" android:textSize="11sp" android:gravity="end" android:layout_marginTop="6dp"/>
 </LinearLayout>`);
+fs.writeFileSync('android/app/src/main/res/xml/tasbih_info.xml', `<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="${ns}" android:minWidth="110dp" android:minHeight="110dp" android:updatePeriodMillis="0" android:initialLayout="@layout/tasbih_widget" android:widgetCategory="home_screen"/>`);
+
+fs.writeFileSync('android/app/src/main/res/xml/prayer_info.xml', `<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="${ns}" android:minWidth="250dp" android:minHeight="110dp" android:updatePeriodMillis="1800000" android:initialLayout="@layout/prayer_widget" android:widgetCategory="home_screen"/>`);
+
+fs.writeFileSync('android/app/src/main/java/com/maged/adhkarmuslim/TasbihWidget.java', `package com.maged.adhkarmuslim;
+import android.app.PendingIntent;
+import android.appwidget.*;
+import android.content.*;
+import android.widget.RemoteViews;
+
+public class TasbihWidget extends AppWidgetProvider {
+    private static final String INC = "com.maged.adhkarmuslim.INC", RST = "com.maged.adhkarmuslim.RST";
+    @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { for (int id : ids) update(c, m, id); }
+    @Override public void onReceive(Context c, Intent i) {
+        super.onReceive(c, i);
+        SharedPreferences p = c.getSharedPreferences("T", Context.MODE_PRIVATE);
+        int n = p.getInt("c", 0);
+        if (INC.equals(i.getAction())) p.edit().putInt("c", n + 1).apply();
+        else if (RST.equals(i.getAction())) p.edit().putInt("c", 0).apply();
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        onUpdate(c, m, m.getAppWidgetIds(new ComponentName(c, TasbihWidget.class)));
+    }
+    static void update(Context c, AppWidgetManager m, int id) {
+        int n = c.getSharedPreferences("T", Context.MODE_PRIVATE).getInt("c", 0);
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.tasbih_widget);
+        v.setTextViewText(R.id.tasbih_count, String.valueOf(n));
+        v.setOnClickPendingIntent(R.id.tasbih_btn, PendingIntent.getBroadcast(c, 1, new Intent(c, TasbihWidget.class).setAction(INC), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        v.setOnClickPendingIntent(R.id.tasbih_reset, PendingIntent.getBroadcast(c, 2, new Intent(c, TasbihWidget.class).setAction(RST), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        m.updateAppWidget(id, v);
+    }
+}`);
+
+fs.writeFileSync('android/app/src/main/java/com/maged/adhkarmuslim/PrayerWidget.java', `package com.maged.adhkarmuslim;
+import android.app.PendingIntent;
+import android.appwidget.*;
+import android.content.*;
+import android.widget.RemoteViews;
+
+public class PrayerWidget extends AppWidgetProvider {
+    @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        for (int id : ids) {
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.prayer_widget);
+            v.setOnClickPendingIntent(R.id.prayer_root, PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
+            m.updateAppWidget(id, v);
+        }
+    }
+}`);
+
+let manifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
+const widgetsXml = `<receiver android:name=".TasbihWidget" android:exported="true" android:label="السبحة الإلكترونية"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="com.maged.adhkarmuslim.INC"/><action android:name="com.maged.adhkarmuslim.RST"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/tasbih_info"/></receiver><receiver android:name=".PrayerWidget" android:exported="true" android:label="الطريق إلى الجنة"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/prayer_info"/></receiver></application>`;
+
+if (!manifest.includes('TasbihWidget')) {
+    manifest = manifest.replace('</application>', widgetsXml);
+    fs.writeFileSync('android/app/src/main/AndroidManifest.xml', manifest);
+}
+console.log('All fixed!');
