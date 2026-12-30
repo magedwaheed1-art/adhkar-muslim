@@ -568,6 +568,8 @@ function AppContent() {
           onBack={handleBack}
           title={ROUTE_TITLES[route]}
           fullBleed={route === 'instantQa'}
+          settings={settings}
+          onUpdateSettings={handleUpdateSettings}
           headerRight={
             route === 'instantQa' ? (
               <button

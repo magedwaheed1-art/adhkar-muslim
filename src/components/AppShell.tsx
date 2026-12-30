@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import {
   ArrowRight,
   Bell,
@@ -31,6 +31,7 @@ import { APP_ICON_URL } from '../lib/storage';
 import { AppRoute } from '../types';
 import { MiniAudioPlayer } from './MiniAudioPlayer';
 import { PWAInstallButton } from './PWAInstallButton';
+import { AppSettings } from '../types';
 
 interface Props {
   route: AppRoute;
@@ -40,6 +41,8 @@ interface Props {
   children: React.ReactNode;
   headerRight?: React.ReactNode;
   fullBleed?: boolean;
+  settings?: AppSettings;
+  onUpdateSettings?: (next: AppSettings) => void;
 }
 
 const MOBILE_TABS: { id: AppRoute; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -103,6 +106,8 @@ export const AppShell: React.FC<Props> = ({
   children,
   headerRight,
   fullBleed = false,
+  settings,
+  onUpdateSettings,
 }) => {
   const { user } = useAuthSync();
   const showBack = !PRIMARY_TAB_IDS.has(route);
@@ -112,39 +117,6 @@ export const AppShell: React.FC<Props> = ({
     if (id === 'settings') return route === 'settings';
     return route === id;
   };
-
-  const toArabicDigits = (value: number) =>
-    String(value).replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
-
-  const getDaysUntilRamadan = () => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const end = new Date(today);
-    end.setDate(end.getDate() + 400);
-    const formatter = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-    });
-
-    for (let cursor = new Date(today); cursor <= end; cursor.setDate(cursor.getDate() + 1)) {
-      const parts = formatter.formatToParts(cursor);
-      const month = Number(parts.find((part) => part.type === 'month')?.value);
-      const day = Number(parts.find((part) => part.type === 'day')?.value);
-      if (month === 9 && day === 1) {
-        if (cursor.getTime() === today.getTime()) return 0;
-        return Math.ceil((cursor.getTime() - today.getTime()) / 86400000);
-      }
-    }
-    return 0;
-  };
-
-  const [daysUntilRamadan, setDaysUntilRamadan] = useState(getDaysUntilRamadan);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setDaysUntilRamadan(getDaysUntilRamadan()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   return (
     <div className="min-h-screen flex bg-[#F7F2E7] dark:bg-[#091914] text-[#1B2B25] dark:text-[#EDE5D2]">
@@ -207,7 +179,46 @@ export const AppShell: React.FC<Props> = ({
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 lg:mr-64">
         {/* Compact Sticky Top Bar */}
-        <header className="sticky top-0 z-30 h-14 pt-safe bg-[#F7F2E7]/90 dark:bg-[#091914]/90 backdrop-blur-md border-b border-[#E5DCC6]/80 dark:border-[#1B3D31] flex items-center justify-between gap-3 px-4 lg:px-6">
+        <header className={`sticky top-0 z-30 h-14 pt-safe flex items-center justify-between gap-3 px-4 lg:px-6 ${
+          route === 'home'
+            ? 'bg-[#0E3B2E] border-b border-[#2F6B52]'
+            : 'bg-[#F7F2E7]/90 dark:bg-[#091914]/90 backdrop-blur-md border-b border-[#E5DCC6]/80 dark:border-[#1B3D31]'
+        }`}>
+          {route === 'home' ? (
+            <>
+              <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('account')}
+                  aria-label="الحساب والإعدادات"
+                  className="w-9 h-9 flex items-center justify-center rounded-full bg-white/5 text-[#F7F2E7] cursor-pointer"
+                >
+                  <UserCircle2 className="w-5 h-5" />
+                </button>
+                <span className="inline-flex items-center gap-1 min-h-8 px-2.5 rounded-full border border-[#D8B85B]/35 bg-[#08271E]/70 text-[11px] font-bold text-[#F5C75B]">
+                  <span aria-hidden="true">🔥</span>
+                  <span className="tabular-nums">٣/٣</span>
+                </span>
+              </div>
+
+              <h1 className="absolute left-1/2 -translate-x-1/2 text-xl sm:text-2xl font-bold text-white whitespace-nowrap">
+                أذكاري
+              </h1>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!settings || !onUpdateSettings) return;
+                  onUpdateSettings({ ...settings, theme: settings.theme === 'dark' ? 'light' : 'dark' });
+                }}
+                aria-label="تبديل الوضع الليلي والنهاري"
+                className="w-9 h-9 flex items-center justify-center rounded-full border border-[#DFCFA9]/20 bg-[#08271E]/60 text-[#DFCFA9] cursor-pointer"
+              >
+                {settings?.theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+              </button>
+            </>
+          ) : (
+          <>
           <div className="flex items-center gap-2.5 min-w-0">
             {showBack ? (
               <button
@@ -236,15 +247,10 @@ export const AppShell: React.FC<Props> = ({
                 </span>
               </button>
             )}
-            <h1
-              className={`font-bold text-[#0E3B2E] dark:text-[#F7F2E7] truncate whitespace-nowrap ${
-                route === 'home' ? 'text-xl sm:text-2xl' : 'text-base'
-              }`}
-            >
+            <h1 className="text-base font-bold text-[#0E3B2E] dark:text-[#F7F2E7] truncate whitespace-nowrap">
               {title}
             </h1>
           </div>
-
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {headerRight}
             {!headerRight && (
@@ -278,18 +284,9 @@ export const AppShell: React.FC<Props> = ({
               </>
             )}
           </div>
+          </>
+          )}
         </header>
-
-        <div className="sticky top-14 z-20 h-10 flex items-center justify-center border-b border-[#B89348]/20 dark:border-[#2A5142] bg-[#0E3B2E] text-[#F7F2E7] px-4">
-          <div className="flex items-center gap-2 text-xs sm:text-sm font-bold whitespace-nowrap">
-            <span className="text-lg leading-none" aria-hidden="true">🏮</span>
-            <span>باقي على رمضان</span>
-            <span className="min-w-7 h-7 px-2 inline-flex items-center justify-center rounded-full bg-[#B89348] text-[#08271E] tabular-nums">
-              {toArabicDigits(daysUntilRamadan)}
-            </span>
-            <span>يوم</span>
-          </div>
-        </div>
 
         {/* Scrollable Page Content */}
         <main

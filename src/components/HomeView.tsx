@@ -1,32 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, Moon, Plus, RotateCcw, Sun } from 'lucide-react';
+import dailyContent from '../data/dailyHomeContent.json';
 import {
-  Check,
-  ChevronLeft,
-  Copy,
-  MessageCircleQuestion,
-  Share2,
-  Sun,
-} from 'lucide-react';
-import dailyAyahsRaw from '../data/dailyAyahs.json';
-import hadithsRaw from '../data/hadiths.json';
-import { fetchPrayerTimes, formatTime12h, getNextPrayer, PrayerTimesData } from '../lib/prayer';
-import { shareIslamicText } from '../lib/share';
-import {
-  APP_ICON_URL,
-  HERO_BACKDROP_URL,
+  getEmptyTrackerEntry,
+  getInitialTasbihState,
+  getTodayKey,
+  readStorage,
+  STORAGE_KEYS,
   toArabicDigits,
+  writeStorage,
 } from '../lib/storage';
-import { AppRoute, AppSettings, DailyAyah, HadithItem } from '../types';
-import { AppDownloadCard } from './AppDownloadCard';
+import { AppRoute, AppSettings, DailyTrackerEntry, TasbihState } from '../types';
 import { DailyStoriesStrip } from './DailyStoriesStrip';
-import { DailyHomeHighlights } from './DailyHomeHighlights';
-
-const dailyAyahs = dailyAyahsRaw as DailyAyah[];
-const hadiths = hadithsRaw as HadithItem[];
-
-function cleanHadithText(raw: string): string {
-  return raw.replace(/<br\s*\/?>/gi, ' ').replace(/\s{2,}/g, ' ').trim();
-}
 
 interface Props {
   settings: AppSettings;
@@ -35,406 +20,242 @@ interface Props {
   onEnableNotifications: () => Promise<boolean>;
 }
 
+function getDaysUntilRamadan(now: Date): number {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  const formatter = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+  });
+  for (let offset = 0; offset <= 366; offset += 1) {
+    const day = new Date(start);
+    day.setDate(start.getDate() + offset);
+    const parts = formatter.formatToParts(day);
+    const month = Number(parts.find((part) => part.type === 'month')?.value);
+    const date = Number(parts.find((part) => part.type === 'day')?.value);
+    if (month === 9 && date === 1) return offset;
+  }
+  return 0;
+}
 
-export const HomeView: React.FC<Props> = ({
-  settings,
-  onNavigate,
-}) => {
-  const [prayerData, setPrayerData] = useState<PrayerTimesData | null>(null);
-  const [prayerErr, setPrayerErr] = useState(false);
-  const [tick, setTick] = useState(0);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [dateNow, setDateNow] = useState(() => new Date());
-
-  const dayOfYear = useMemo(() => {
-    const start = new Date(dateNow.getFullYear(), 0, 0);
-    return Math.floor((dateNow.getTime() - start.getTime()) / 86400000);
-  }, [dateNow]);
-
-  const todayAyah = dailyAyahs[dayOfYear % dailyAyahs.length];
-  const todayHadith = hadiths[dayOfYear % hadiths.length];
-  const todayHadithClean = useMemo(() => cleanHadithText(todayHadith.text), [todayHadith]);
-
-  useEffect(() => {
-    let active = true;
-    fetchPrayerTimes(settings)
-      .then((data) => {
-        if (active) {
-          setPrayerData(data);
-          setPrayerErr(false);
-        }
-      })
-      .catch(() => {
-        if (active) setPrayerErr(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [settings.city, settings.country, settings.calculationMethod, settings.useGps, settings.coords]);
+export const HomeView: React.FC<Props> = ({ onNavigate }) => {
+  const [now, setNow] = useState(() => new Date());
+  const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
+  const [expandedCard, setExpandedCard] = useState<'fact' | 'story' | null>(null);
+  const todayKey = getTodayKey();
 
   useEffect(() => {
-    const id = window.setInterval(() => setTick((t) => t + 1), 1000);
-    return () => window.clearInterval(id);
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    const id = window.setInterval(() => setDateNow(new Date()), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
+  const [tracker, setTracker] = useState<Record<string, DailyTrackerEntry>>(() =>
+    readStorage<Record<string, DailyTrackerEntry>>(STORAGE_KEYS.tracker, {})
+  );
+  const entry = tracker[todayKey] ?? getEmptyTrackerEntry(todayKey);
 
-  const nextPrayer = useMemo(() => {
-    if (!prayerData) return null;
-    void tick;
-    return getNextPrayer(prayerData.timings);
-  }, [prayerData, tick]);
+  const [tasbih, setTasbih] = useState<TasbihState>(() => getInitialTasbihState());
+  const [tasbihScale, setTasbihScale] = useState(1);
 
-  const allPrayers = useMemo(() => {
-    if (!prayerData) return [];
-    return [
-      { key: 'Fajr', label: 'الفجر', emoji: '🌅', time: prayerData.timings.Fajr },
-      { key: 'Sunrise', label: 'الشروق', emoji: '☀️', time: prayerData.timings.Sunrise },
-      { key: 'Dhuhr', label: 'الظهر', emoji: '☀️', time: prayerData.timings.Dhuhr },
-      { key: 'Asr', label: 'العصر', emoji: '🌤️', time: prayerData.timings.Asr },
-      { key: 'Maghrib', label: 'المغرب', emoji: '🌇', time: prayerData.timings.Maghrib },
-      { key: 'Isha', label: 'العشاء', emoji: '🌙', time: prayerData.timings.Isha },
-    ];
-  }, [prayerData]);
-
-  const handleCopy = async (key: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedKey(key);
-      window.setTimeout(() => setCopiedKey(null), 1800);
-    } catch {
-      // ignore
-    }
+  const updateTracker = (partial: Partial<DailyTrackerEntry>) => {
+    const nextEntry = { ...entry, ...partial, date: todayKey };
+    const next = { ...tracker, [todayKey]: nextEntry };
+    setTracker(next);
+    writeStorage(STORAGE_KEYS.tracker, next);
   };
 
-  const handleShare = async (key: string, title: string, text: string) => {
-    const res = await shareIslamicText(title, text);
-    if (res === 'copied') {
-      setCopiedKey(key);
-      window.setTimeout(() => setCopiedKey(null), 1800);
-    }
+  const saveTasbih = (next: TasbihState) => {
+    setTasbih(next);
+    writeStorage(STORAGE_KEYS.tasbih, next);
   };
 
-  const isFriday = dateNow.getDay() === 5;
+  const incrementTasbih = () => {
+    saveTasbih({
+      ...tasbih,
+      currentCount: tasbih.currentCount + 1,
+      totalLifetime: tasbih.totalLifetime + 1,
+      todayCount: tasbih.todayDate === todayKey ? tasbih.todayCount + 1 : 1,
+      todayDate: todayKey,
+    });
+  };
+
+  const tasks = [
+    { key: 'morningAdhkar', label: 'أذكار الصباح', done: entry.morningAdhkar, route: 'adhkar', category: 1001 },
+    { key: 'eveningAdhkar', label: 'أذكار المساء', done: entry.eveningAdhkar, route: 'adhkar', category: 1002 },
+    { key: 'sleepAdhkar', label: 'أذكار النوم', done: entry.sleepAdhkar, route: 'adhkar', category: 1003 },
+    { key: 'tasbihDone', label: 'السبحة الرقمية', done: entry.tasbihDone, route: 'tasbih', category: 0 },
+  ] as const;
+  const completedTasks = tasks.filter((task) => task.done).length;
+  const completion = Math.round((completedTasks / tasks.length) * 100);
+  const isMorning = now.getHours() >= 4 && now.getHours() < 12;
+  const daysUntilRamadan = getDaysUntilRamadan(now);
 
   const gregorianDate = new Intl.DateTimeFormat('ar-EG', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-  }).format(dateNow);
+  }).format(now);
   const hijriDate = new Intl.DateTimeFormat('ar-EG-u-ca-islamic-umalqura', {
+    weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-  }).format(dateNow);
+  }).format(now);
+
+  const dayIndex = useMemo(() => {
+    const start = new Date(now.getFullYear(), 0, 0);
+    return Math.floor((now.getTime() - start.getTime()) / 86400000);
+  }, [now]);
+  const question = dailyContent.questions[dayIndex % dailyContent.questions.length];
+  const fact = dailyContent.facts[dayIndex % dailyContent.facts.length];
+  const story = dailyContent.stories[dayIndex % dailyContent.stories.length];
+
+  const openTask = (task: (typeof tasks)[number]) => {
+    if (task.route === 'adhkar') onNavigate('adhkar', { adhkarCat: task.category });
+    else onNavigate(task.route as AppRoute);
+  };
 
   return (
     <div className="space-y-4">
-      <section className="rounded-2xl bg-[#0E3B2E] text-[#FFFCF5] px-4 py-3.5 border border-[#B89348]/35">
-        <h2 className="font-quran text-xl sm:text-2xl font-bold">السلام عليكم ورحمة الله وبركاته</h2>
-        <p className="mt-1 text-xs sm:text-sm text-[#DFCFA9]">
-          {hijriDate} · {gregorianDate} م
+      <section className="relative overflow-hidden rounded-2xl bg-[#0E3B2E] border border-[#2F6B52] px-4 py-5 text-center">
+        <div className="absolute right-5 top-0 flex flex-col items-center">
+          <div className="w-px h-8 bg-gradient-to-b from-[#DFCFA9] to-[#B89348]" />
+          <div className="text-4xl drop-shadow-[0_0_10px_rgba(223,207,169,.8)]" aria-label="فانوس رمضان">🏮</div>
+          <div className="-mt-1 rounded-full border border-[#DFCFA9]/60 bg-[#08271E]/80 px-3 py-1 text-[10px] font-bold text-[#DFCFA9] shadow-lg">
+            باقي {toArabicDigits(daysUntilRamadan)} يومًا على رمضان
+          </div>
+        </div>
+
+        <p className="font-quran text-xl sm:text-2xl leading-relaxed text-[#BFE8C9]">
+          بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+        </p>
+        <p className="mt-2 text-xs sm:text-sm text-[#DFCFA9]">
+          {hijriDate.replace(/[^ء-ي]+$/, '')} هـ • {gregorianDate}
         </p>
       </section>
 
       <DailyStoriesStrip />
-      <DailyHomeHighlights onNavigate={onNavigate} />
-      <AppDownloadCard />
 
-      {/* 2) Super-Compact Hero + Small Next Prayer Countdown Card (#38) + All 6 Prayers Strip */}
-      <section className="space-y-2">
-        <div className="relative overflow-hidden rounded-2xl bg-[#0E3B2E] text-[#F7F2E7] shadow-sm">
-          <img
-            src={HERO_BACKDROP_URL}
-            alt="خلفية معمارية إسلامية هادئة"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover opacity-25 mix-blend-luminosity"
-          />
-          <div className="absolute inset-0 bg-gradient-to-l from-[#08271E]/95 via-[#0E3B2E]/90 to-[#0E3B2E]/78" />
-
-          <div className="relative px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-3">
-            {/* Compact Brand + "الطريق إلى الجنة" */}
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex flex-col items-center shrink-0">
-                <img
-                  src={APP_ICON_URL}
-                  alt="أيقونة تطبيق أذكار للمسلم"
-                  referrerPolicy="no-referrer"
-                  className="w-10 h-10 rounded-xl object-cover ring-1 ring-[#DFCFA9]/50"
-                />
-                <span className="font-quran text-[9px] font-bold text-[#DFCFA9] leading-none mt-0.5">
-                  ماجد
-                </span>
-              </div>
-              <div className="min-w-0">
-                <h2 className="font-quran text-lg sm:text-xl font-bold text-[#FFFCF5] leading-tight truncate">
-                  الطريق إلى الجنة
-                </h2>
-                <p className="text-[10px] text-[#DFCFA9]/90 truncate mt-0.5">
-                  {prayerData ? `${prayerData.weekdayAr} · ${prayerData.hijriDate}` : settings.cityLabel}
-                </p>
-              </div>
+      <section className="rounded-[26px] bg-[#123E31] border border-[#2F6B52] p-4 sm:p-5 text-[#F7F2E7] shadow-[0_12px_30px_rgba(8,39,30,.18)]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-full bg-[#F5C75B]/15 border border-[#D8B85B]/30 flex items-center justify-center">
+              {isMorning ? <Sun className="w-5 h-5 text-[#F5C75B]" /> : <Moon className="w-5 h-5 text-[#DDEBFF]" />}
             </div>
-
-            {/* Very Compact Next Prayer Countdown Box (#38) */}
-            <button
-              type="button"
-              onClick={() => onNavigate('prayer')}
-              className="shrink-0 text-right px-2.5 py-1.5 rounded-xl bg-[#08271E]/80 border border-[#DFCFA9]/35 hover:border-[#DFCFA9]/70 transition-colors cursor-pointer"
-            >
-              <div className="flex items-center justify-between gap-2 text-[10px] leading-none">
-                <span className="text-[#DFCFA9]/90">القادمة</span>
-                <span className="px-1.5 py-0.5 rounded-md bg-[#B89348] text-[#08271E] font-bold leading-none">
-                  {nextPrayer ? nextPrayer.label : '—'}
-                </span>
-              </div>
-              <div className="text-sm sm:text-base font-bold tabular-nums text-[#FFFCF5] leading-tight mt-1">
-                {nextPrayer ? nextPrayer.formattedCountdown : prayerErr ? '—' : '...'}
-              </div>
-              {nextPrayer && (
-                <div className="text-[10px] text-[#DFCFA9] tabular-nums leading-none mt-0.5">
-                  {formatTime12h(nextPrayer.time)}
-                </div>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Compact All 6 Prayers Strip directly beneath — Upcoming highlighted in gold */}
-        {allPrayers.length > 0 && (
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-            {allPrayers.map((p) => {
-              const isNext = nextPrayer?.key === p.key;
-              return (
-                <button
-                  key={p.key}
-                  type="button"
-                  onClick={() => onNavigate('prayer')}
-                  className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border transition-colors cursor-pointer ${
-                    isNext
-                      ? 'bg-[#B89348] border-[#93702C] text-[#08271E] shadow-xs ring-1 ring-[#DFCFA9]'
-                      : 'bg-[#FFFCF5] dark:bg-[#102820] border-[#E5DCC6] dark:border-[#1E4739] text-[#1B2B25] dark:text-[#EDE5D2] hover:border-[#B89348]'
-                  }`}
-                >
-                  <span
-                    className={`inline-flex items-center gap-0.5 text-[10px] font-bold leading-tight whitespace-nowrap ${
-                      isNext ? 'text-[#08271E]' : 'text-[#5C6B63] dark:text-[#8DA399]'
-                    }`}
-                  >
-                    <span aria-hidden="true" className="text-[11px] leading-none">
-                      {p.emoji}
-                    </span>
-                    <span>{p.label}</span>
-                  </span>
-                  <span
-                    className={`text-[11px] font-bold tabular-nums mt-0.5 whitespace-nowrap ${
-                      isNext ? 'text-[#08271E]' : 'text-[#0E3B2E] dark:text-[#F7F2E7]'
-                    }`}
-                  >
-                    {formatTime12h(p.time)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Instant Q&A AI Screen Entry Card */}
-      <button
-        type="button"
-        onClick={() => onNavigate('instantQa')}
-        className="w-full rounded-2xl bg-[#0E3B2E] text-[#F7F2E7] border border-[#B89348]/45 p-3.5 sm:p-4 flex items-center justify-between gap-3 text-right cursor-pointer hover:bg-[#134A3A] transition-colors shadow-xs"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-[#B89348]/20 text-[#DFCFA9] flex items-center justify-center shrink-0">
-            <MessageCircleQuestion className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-bold text-[#FFFCF5] truncate">
-              سؤال وجواب فوري
-            </div>
-            <div className="text-[11px] text-[#DFCFA9]/90 truncate mt-0.5">
-              اسأل في أي موضوع وهيرد عليك بعربي بسيط
-            </div>
-          </div>
-        </div>
-        <span className="shrink-0 inline-flex items-center gap-1 px-3 min-h-[34px] rounded-xl bg-[#B89348] text-[#08271E] text-xs font-bold">
-          <span>اسأل الآن</span>
-          <ChevronLeft className="w-3.5 h-3.5" />
-        </span>
-      </button>
-
-      {/* Friday Highlight Banner */}
-      {isFriday && (
-        <button
-          type="button"
-          onClick={() => onNavigate('friday')}
-          className="w-full flex items-center justify-between gap-3 p-4 rounded-2xl bg-[#0E3B2E]/8 dark:bg-[#175943]/30 border border-[#B89348]/40 text-right cursor-pointer hover:bg-[#0E3B2E]/12 transition-colors"
-        >
-          <div className="flex items-center gap-3">
-            <Sun className="w-5 h-5 text-[#93702C] dark:text-[#DFCFA9] shrink-0" />
             <div>
-              <div className="text-sm font-bold text-[#0E3B2E] dark:text-[#F7F2E7]">
-                تذكير يوم الجمعة
-              </div>
-              <div className="text-xs text-[#5C6B63] dark:text-[#C8D3CD]">
-                لا تنسَ سورة الكهف، الإكثار من الصلاة على النبي ﷺ، وتحرّي ساعة الاستجابة.
-              </div>
+              <h2 className="font-bold text-lg">{isMorning ? 'صباح الخير' : 'مساء الخير'}</h2>
+              <p className="text-xs text-[#A9CABA] mt-0.5">يومي، أنجزت {toArabicDigits(completedTasks)} من ٤</p>
             </div>
           </div>
-          <ChevronLeft className="w-4 h-4 text-[#0E3B2E] dark:text-[#DFCFA9] shrink-0" />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigate('tracker')}
+              className="min-h-8 px-3 rounded-lg bg-[#175943] border border-[#2F6B52] text-xs font-bold"
+            >
+              تعديل
+            </button>
+            <div className="w-12 h-12 rounded-full border-4 border-[#2F6B52] border-t-[#E5C668] flex items-center justify-center text-xs font-bold tabular-nums">
+              {toArabicDigits(completion)}%
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 space-y-2.5">
+          <article className="rounded-2xl bg-[#1B4E3C] border border-[#3B8064] p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold">أذكار {isMorning ? 'الصباح' : 'المساء'}</h3>
+                <div className="mt-2 h-1.5 w-36 rounded-full bg-[#0A2D22] overflow-hidden">
+                  <div className="h-full rounded-full bg-[#DFCFA9]" style={{ width: entry.morningAdhkar || entry.eveningAdhkar ? '100%' : '0%' }} />
+                </div>
+                <p className="mt-1.5 text-[11px] text-[#A9CABA]">{entry.morningAdhkar || entry.eveningAdhkar ? '٨ من ٨' : '٠ من ٨'}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openTask(tasks[isMorning ? 0 : 1])}
+                className="min-h-10 px-4 rounded-xl bg-[#E0C46C] text-[#08271E] text-xs font-bold"
+              >
+                ابدأ الآن
+              </button>
+            </div>
+          </article>
+
+          {isMorning ? (
+            <>
+              <button type="button" onClick={() => openTask(tasks[1])} className="w-full min-h-14 rounded-xl border border-[#2F6B52] bg-[#102F25]/70 px-4 flex items-center justify-between text-right">
+                <span className="text-sm font-semibold">أذكار المساء</span>
+                <span className="flex items-center gap-2">{entry.eveningAdhkar && <span className="text-xs text-[#9FE0B5]">تم الإنجاز</span>}<ChevronLeft className="w-4 h-4 text-[#DFCFA9]" /></span>
+              </button>
+              <button type="button" onClick={() => openTask(tasks[2])} className="w-full min-h-14 rounded-xl border border-[#2F6B52] bg-[#102F25]/70 px-4 flex items-center justify-between text-right">
+                <span className="text-sm font-semibold">أذكار النوم</span>
+                <span className="flex items-center gap-2">{entry.sleepAdhkar && <span className="text-xs text-[#9FE0B5]">تم الإنجاز</span>}<ChevronLeft className="w-4 h-4 text-[#DFCFA9]" /></span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={() => openTask(tasks[0])} className="w-full min-h-14 rounded-xl border border-[#2F6B52] bg-[#102F25]/70 px-4 flex items-center justify-between text-right">
+                <span className="text-sm font-semibold">أذكار الصباح</span>
+                <span className="flex items-center gap-2">{entry.morningAdhkar && <span className="text-xs text-[#9FE0B5]">تم الإنجاز</span>}<ChevronLeft className="w-4 h-4 text-[#DFCFA9]" /></span>
+              </button>
+              <button type="button" onClick={() => openTask(tasks[2])} className="w-full min-h-14 rounded-xl border border-[#2F6B52] bg-[#102F25]/70 px-4 flex items-center justify-between text-right">
+                <span className="text-sm font-semibold">أذكار النوم</span>
+                <span className="flex items-center gap-2">{entry.sleepAdhkar && <span className="text-xs text-[#9FE0B5]">تم الإنجاز</span>}<ChevronLeft className="w-4 h-4 text-[#DFCFA9]" /></span>
+              </button>
+            </>
+          )}
+        </div>
+
+        <button type="button" onClick={() => onNavigate('tracker')} className="mt-4 w-full min-h-10 text-[#E5C668] text-xs font-bold">
+          عرض كل مهام اليوم (٤)
         </button>
-      )}
-
-      {/* Daily Ayah & Hadith */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-stretch pt-1">
-        <article className="flex flex-col justify-between p-5 rounded-2xl bg-[#FFFCF5] dark:bg-[#102820] border border-[#E5DCC6] dark:border-[#1E4739]">
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <span className="text-xs font-semibold text-[#93702C] dark:text-[#DFCFA9]">
-                آية اليوم
-              </span>
-              <span className="text-xs text-[#5C6B63] dark:text-[#8DA399]">
-                {todayAyah.surah} · آية {toArabicDigits(todayAyah.ayahNumber)}
-              </span>
-            </div>
-            <p className="font-quran text-xl sm:text-2xl leading-[2] text-[#0E3B2E] dark:text-[#F7F2E7]">
-              ﴿{todayAyah.text}﴾
-            </p>
-          </div>
-
-          <div className="flex items-center justify-between gap-2 pt-4 mt-4 border-t border-[#E5DCC6]/70 dark:border-[#1E4739]">
-            <button
-              type="button"
-              onClick={() => onNavigate('mushaf', { page: todayAyah.page })}
-              className="text-xs font-semibold text-[#0E3B2E] dark:text-[#DFCFA9] hover:underline cursor-pointer"
-            >
-              قراءة في المصحف
-            </button>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() =>
-                  handleCopy(
-                    'ayah',
-                    `﴿${todayAyah.text}﴾ [${todayAyah.surah}: ${todayAyah.ayahNumber}]`
-                  )
-                }
-                aria-label="نسخ الآية"
-                className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/5 text-[#5C6B63] dark:text-[#DFCFA9] cursor-pointer"
-              >
-                {copiedKey === 'ayah' ? (
-                  <Check className="w-4 h-4 text-emerald-700" />
-                ) : (
-                  <Copy className="w-4 h-4" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  handleShare(
-                    'ayah',
-                    'آية اليوم',
-                    `﴿${todayAyah.text}﴾ [${todayAyah.surah}: ${todayAyah.ayahNumber}]`
-                  )
-                }
-                aria-label="مشاركة الآية"
-                className="inline-flex items-center gap-1 px-2.5 h-9 rounded-full hover:bg-black/5 dark:hover:bg-white/5 text-[#0E3B2E] dark:text-[#DFCFA9] text-xs font-semibold cursor-pointer"
-              >
-                <Share2 className="w-4 h-4" />
-                <span>مشاركة</span>
-              </button>
-            </div>
-          </div>
-        </article>
-
-        <article className="flex flex-col justify-between p-5 rounded-2xl bg-[#FFFCF5] dark:bg-[#102820] border border-[#E5DCC6] dark:border-[#1E4739]">
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <span className="text-xs font-semibold text-[#93702C] dark:text-[#DFCFA9]">
-                حديث اليوم
-              </span>
-              <span className="text-xs text-[#5C6B63] dark:text-[#8DA399] truncate">
-                {todayHadith.source}
-              </span>
-            </div>
-            <p className="text-sm sm:text-[15px] leading-[1.95] text-[#1B2B25] dark:text-[#EDE5D2] line-clamp-6">
-              {todayHadithClean}
-            </p>
-          </div>
-
-          <div className="flex items-center justify-between gap-2 pt-4 mt-4 border-t border-[#E5DCC6]/70 dark:border-[#1E4739]">
-            <button
-              type="button"
-              onClick={() => onNavigate('hadith')}
-              className="text-xs font-semibold text-[#0E3B2E] dark:text-[#DFCFA9] hover:underline cursor-pointer"
-            >
-              عرض الأربعين النووية
-            </button>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() =>
-                  handleCopy('hadith', `${todayHadithClean}\n(${todayHadith.source})`)
-                }
-                aria-label="نسخ الحديث"
-                className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/5 text-[#5C6B63] dark:text-[#DFCFA9] cursor-pointer"
-              >
-                {copiedKey === 'hadith' ? (
-                  <Check className="w-4 h-4 text-emerald-700" />
-                ) : (
-                  <Copy className="w-4 h-4" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  handleShare(
-                    'hadith',
-                    'حديث اليوم',
-                    `${todayHadithClean}\n(${todayHadith.source})`
-                  )
-                }
-                aria-label="مشاركة الحديث"
-                className="inline-flex items-center gap-1 px-2.5 h-9 rounded-full hover:bg-black/5 dark:hover:bg-white/5 text-[#0E3B2E] dark:text-[#DFCFA9] text-xs font-semibold cursor-pointer"
-              >
-                <Share2 className="w-4 h-4" />
-                <span>مشاركة</span>
-              </button>
-            </div>
-          </div>
-        </article>
       </section>
 
-      {/* Ready Duas Card at the VERY BOTTOM of HomeView (#37) */}
-      <section className="pt-1">
-        <button
-          type="button"
-          onClick={() => onNavigate('duas')}
-          className="w-full flex items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-[#FFFCF5] dark:bg-[#102820] border border-[#E5DCC6] dark:border-[#1E4739] hover:border-[#B89348] transition-colors text-right cursor-pointer"
-        >
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-[#B89348]/15 text-[#93702C] dark:text-[#DFCFA9] flex items-center justify-center shrink-0 text-2xl">
-              🤲
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs text-[#93702C] dark:text-[#DFCFA9] font-semibold">
-                مناجاة ودعاء
-              </div>
-              <div className="text-base sm:text-lg font-bold text-[#0E3B2E] dark:text-[#F7F2E7] mt-0.5">
-                الأدعية الجاهزة
-              </div>
-              <div className="text-xs text-[#5C6B63] dark:text-[#8DA399] mt-0.5">
-                أدعية الرزق والشفاء وفك الكرب والوالدين
-              </div>
-            </div>
+      <section className="rounded-[26px] border border-[#2F6B52] bg-[#102F25] p-4">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-bold text-[#F7F2E7]">السبحة الرقمية</h2>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setTasbihScale((value) => Math.max(.75, value - .1))} className="w-8 h-8 rounded-lg border border-[#2F6B52] text-[#DFCFA9] text-xs" aria-label="تصغير السبحة">A−</button>
+            <button type="button" onClick={() => setTasbihScale((value) => Math.min(1.25, value + .1))} className="w-8 h-8 rounded-lg border border-[#2F6B52] text-[#DFCFA9] text-xs" aria-label="تكبير السبحة">A+</button>
           </div>
-          <ChevronLeft className="w-5 h-5 text-[#B89348] shrink-0" />
+        </div>
+        <div className="flex items-center justify-center gap-5" style={{ transform: `scale(${tasbihScale})` }}>
+          <button type="button" onClick={incrementTasbih} className="w-32 h-32 rounded-full border-4 border-[#B89348] bg-[#0E3B2E] text-[#F7F2E7] flex items-center justify-center text-4xl font-bold tabular-nums shadow-lg">
+            {toArabicDigits(tasbih.currentCount)}
+          </button>
+        </div>
+        <div className="mt-3 flex items-center justify-center gap-2">
+          <button type="button" onClick={incrementTasbih} className="min-h-10 px-5 rounded-xl bg-[#175943] text-[#F7F2E7] text-xs font-bold"><Plus className="inline w-4 h-4 ml-1" />تسبيح</button>
+          <button type="button" onClick={() => saveTasbih({ ...tasbih, currentCount: 0 })} className="min-h-10 px-5 rounded-xl border border-[#2F6B52] text-[#DFCFA9] text-xs font-bold"><RotateCcw className="inline w-4 h-4 ml-1" />تصفير</button>
+        </div>
+      </section>
+
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <article className="rounded-2xl bg-[#102F25] border border-[#2F6B52] p-4">
+          <h2 className="text-sm font-bold text-[#8BE0A8]">سؤال اليوم</h2>
+          <p className="mt-2 text-sm leading-relaxed text-[#F7F2E7]">{question.question}</p>
+          <div className="mt-3 grid gap-2">
+            {question.options.map((option, index) => (
+              <button key={option} type="button" disabled={selectedAnswer !== null} onClick={() => setSelectedAnswer(index)}
+                className={`min-h-9 rounded-xl border px-3 text-right text-xs ${
+                  selectedAnswer !== null && index === question.answer ? 'border-[#72C78F] bg-[#175943] text-[#F7F2E7]' :
+                  selectedAnswer === index ? 'border-red-400 bg-red-950/30 text-red-200' : 'border-[#2F6B52] text-[#DDE8E1]'
+                }`}>{option}</button>
+            ))}
+          </div>
+          {selectedAnswer !== null && <p className="mt-2 text-[11px] text-[#DFCFA9]">{question.explanation}</p>}
+        </article>
+        <button type="button" onClick={() => setExpandedCard(expandedCard === 'fact' ? null : 'fact')} className="rounded-2xl bg-[#102F25] border border-[#2F6B52] p-4 text-right">
+          <h2 className="text-sm font-bold text-[#8BE0A8]">هل تعلم؟</h2>
+          <p className="mt-2 text-sm leading-relaxed text-[#F7F2E7]">{fact.text}</p>
+          {expandedCard === 'fact' && <p className="mt-2 text-[10px] text-[#DFCFA9]">{fact.reference}</p>}
+        </button>
+        <button type="button" onClick={() => setExpandedCard(expandedCard === 'story' ? null : 'story')} className="rounded-2xl bg-[#102F25] border border-[#2F6B52] p-4 text-right">
+          <h2 className="text-sm font-bold text-[#8BE0A8]">قصة دينية · {story.title}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-[#F7F2E7]">{story.text}</p>
+          {expandedCard === 'story' && <p className="mt-2 text-[10px] text-[#DFCFA9]">{story.reference}</p>}
         </button>
       </section>
     </div>

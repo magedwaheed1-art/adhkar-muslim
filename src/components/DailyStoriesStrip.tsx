@@ -6,7 +6,7 @@ import { getTodayKey, readStorage, STORAGE_KEYS, writeStorage } from '../lib/sto
 import dailyHomeContent from '../data/dailyHomeContent.json';
 
 interface StoryCard {
-  id: 'dhikr' | 'dua' | 'tasbih' | 'salawat' | 'question' | 'fact' | 'story';
+  id: 'dhikr' | 'hadith' | 'dua' | 'tasbih' | 'story' | 'sunnah';
   label: string;
   emoji: string;
   title: string;
@@ -72,19 +72,27 @@ export const DailyStoriesStrip: React.FC = () => {
     const t = DAILY_TASBIH[dayOfYear % DAILY_TASBIH.length];
     const s = DAILY_SALAWAT[dayOfYear % DAILY_SALAWAT.length];
 
-    const question = dailyHomeContent.questions[dayOfYear % dailyHomeContent.questions.length];
-    const fact = dailyHomeContent.facts[dayOfYear % dailyHomeContent.facts.length];
     const dailyStory = dailyHomeContent.stories[dayOfYear % dailyHomeContent.stories.length];
+    const hadith = dailyHomeContent.questions[dayOfYear % dailyHomeContent.questions.length];
 
     return [
       {
         id: 'dhikr',
-        label: 'ذكر اليوم',
+        label: 'ذكر',
         emoji: '🌿',
         title: 'ذِكر اليوم',
         text: d.text,
         reference: d.ref,
         bgGradient: 'from-[#08271E] via-[#0E3B2E] to-[#175943]',
+      },
+      {
+        id: 'hadith',
+        label: 'حديث',
+        emoji: '📜',
+        title: 'حديث اليوم',
+        text: hadith.question,
+        reference: hadith.reference,
+        bgGradient: 'from-[#102A36] via-[#0E3B2E] to-[#1E4B3C]',
       },
       {
         id: 'dua',
@@ -105,40 +113,22 @@ export const DailyStoriesStrip: React.FC = () => {
         bgGradient: 'from-[#2A2212] via-[#1B3A2C] to-[#0E3B2E]',
       },
       {
-        id: 'salawat',
-        label: 'صلاة على النبي',
-        emoji: '🕌',
-        title: 'الصلاة على النبي ﷺ',
-        text: s.text,
-        reference: s.ref,
-        bgGradient: 'from-[#1C2F23] via-[#0E3B2E] to-[#3A2F16]',
-      },
-      {
-        id: 'question',
-        label: 'سؤال اليوم',
-        emoji: '❔',
-        title: 'سؤال اليوم',
-        text: question.question,
-        reference: question.reference,
-        bgGradient: 'from-[#102A36] via-[#0E3B2E] to-[#1E4B3C]',
-      },
-      {
-        id: 'fact',
-        label: 'هل تعلم؟',
-        emoji: '💡',
-        title: 'هل تعلم؟',
-        text: fact.text,
-        reference: fact.reference,
-        bgGradient: 'from-[#2A2212] via-[#1B3A2C] to-[#0E3B2E]',
-      },
-      {
         id: 'story',
-        label: 'قصة دينية',
+        label: 'قصة',
         emoji: '📖',
         title: dailyStory.title,
         text: dailyStory.text,
         reference: dailyStory.reference,
         bgGradient: 'from-[#1C2F23] via-[#0E3B2E] to-[#3A2F16]',
+      },
+      {
+        id: 'sunnah',
+        label: 'سنن',
+        emoji: '☀️',
+        title: 'سنة يومية',
+        text: s.text,
+        reference: s.ref,
+        bgGradient: 'from-[#2A2212] via-[#1B3A2C] to-[#0E3B2E]',
       },
     ];
   }, [todayKey]);
@@ -319,7 +309,7 @@ export const DailyStoriesStrip: React.FC = () => {
           aria-label={activeStory.title}
         >
           {/* Top Progress Bars */}
-          <div className="pt-safe px-3 pt-3 grid grid-cols-7 gap-1.5">
+          <div className="pt-safe px-3 pt-3 grid grid-cols-6 gap-1.5">
             {stories.map((s, idx) => (
               <div key={s.id} className="h-1 rounded-full bg-white/25 overflow-hidden">
                 <div
