@@ -19,7 +19,6 @@ import { InstantQAView } from './components/InstantQAView';
 import { IslamicQAView } from './components/IslamicQAView';
 import { MoreView } from './components/MoreView';
 import { MushafView } from './components/MushafView';
-import { OfflineIndicator } from './components/OfflineIndicator';
 import { PrayerTimesView } from './components/PrayerTimesView';
 import { QiblaView } from './components/QiblaView';
 import { RadioView } from './components/RadioView';
@@ -34,7 +33,11 @@ import { TrackerView } from './components/TrackerView';
 import { TuhfatAlAtfalView } from './components/TuhfatAlAtfalView';
 import islamicStoriesRaw from './data/islamicStories.json';
 import prophetsStoriesRaw from './data/prophetsStories.json';
-import { DEFAULT_ADHAN_STORAGE_KEY, playDefaultAdhanAudio } from './lib/adhanAudio';
+import {
+  DEFAULT_ADHAN_STORAGE_KEY,
+  playDefaultAdhanAudioWithTone,
+  primeEmbeddedAdhanAudio,
+} from './lib/adhanAudio';
 import { AudioPlayerProvider, useAudioPlayer } from './lib/audioContext';
 import { AuthSyncProvider, useAuthSync } from './lib/authContext';
 import { CLOUD_APPLIED_EVENT } from './lib/cloudSync';
@@ -244,6 +247,20 @@ function AppContent() {
   }, [settings.mushafQuality]);
 
   useEffect(() => {
+    const prime = () => {
+      window.removeEventListener('pointerdown', prime);
+      window.removeEventListener('keydown', prime);
+      primeEmbeddedAdhanAudio();
+    };
+    window.addEventListener('pointerdown', prime, { once: true });
+    window.addEventListener('keydown', prime, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', prime);
+      window.removeEventListener('keydown', prime);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!isNativeAndroid()) return;
     const schedule = () => {
       void scheduleAndroidReminders(settings).catch((error) => {
@@ -371,7 +388,7 @@ function AppContent() {
                     const adhanKey = `${getTodayKey()}|adhan_${label}`;
                     if (!sentNotifRef.current.has(adhanKey)) {
                       sentNotifRef.current.add(adhanKey);
-                      void playDefaultAdhanAudio(settings.notifications.adhanVolume).then((played) => {
+                      void playDefaultAdhanAudioWithTone(settings.notifications.adhanVolume).then((played) => {
                         if (!played) {
                           speakAdhanTakbeer(settings.notifications.adhanVolume);
                         }
@@ -535,7 +552,6 @@ function AppContent() {
     >
       <KeepScreenOnManager route={route} forceOn={settings.keepScreenOn} />
       <DhikrBubble enabled={settings.dhikrBubbleEnabled} />
-      <OfflineIndicator />
       {route === 'mushaf' ? (
         <MushafView
           key={`mushaf-${syncVersion}`}
@@ -581,7 +597,13 @@ function AppContent() {
             {route === 'tasbih' && (
               <TasbihView settings={settings} onUpdateSettings={handleUpdateSettings} />
             )}
-            {route === 'more' && <MoreView settings={settings} onNavigate={handleNavigate} />}
+            {route === 'more' && (
+              <MoreView
+                settings={settings}
+                onNavigate={handleNavigate}
+                onUpdateSettings={handleUpdateSettings}
+              />
+            )}
             {route === 'ruqyah' && <RuqyahView />}
             {route === 'tafsir' && (
               <TafsirView

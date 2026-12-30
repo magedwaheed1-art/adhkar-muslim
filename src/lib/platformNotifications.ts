@@ -1,7 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications';
 import { AppSettings } from '../types';
-import { getAdhanTrack, getDefaultAdhanType } from './adhanAudio';
 import { fetchPrayerTimes } from './prayer';
 import { isInsideQuietHours, SHORT_REMINDER_ADHKAR } from './speech';
 
@@ -121,8 +120,7 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
   const active =
     settings.notifications.enabled ||
     settings.notifications.adhanEnabled;
-  const adhanType = getDefaultAdhanType();
-  const adhanChannelId = `adhan-${adhanType}`;
+  const adhanChannelId = 'adhan-offline-tone-v1';
   if (!active) {
     const pending = await LocalNotifications.getPending();
     const managed = pending.notifications
@@ -284,18 +282,12 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
     vibration: true,
   });
   if (settings.notifications.adhanEnabled) {
-    const sound =
-      adhanType === 'full'
-        ? 'adhan_abdulbasit.mp3'
-        : adhanType === 'short'
-          ? 'adhan_short.mp3'
-          : undefined;
     await LocalNotifications.createChannel({
       id: adhanChannelId,
-      name: `الأذان — ${getAdhanTrack(adhanType).title}`,
+      name: 'تنبيه الأذان المدمج',
       importance: 4,
       vibration: true,
-      ...(sound ? { sound } : {}),
+      sound: 'adhan_alert.wav',
     });
   }
   if (notifications.length) {

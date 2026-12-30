@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
+  Bell,
   BookOpen,
   BookText,
   BookMarked,
@@ -13,7 +14,7 @@ import {
   HandHeart,
   Headphones,
   Home,
-  LayoutGrid,
+  MoreHorizontal,
   MessageCircleQuestion,
   Moon,
   Radio,
@@ -42,11 +43,11 @@ interface Props {
 }
 
 const MOBILE_TABS: { id: AppRoute; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'home', label: 'الرئيسية', icon: Home },
-  { id: 'mushaf', label: 'المصحف', icon: BookOpen },
-  { id: 'adhkar', label: 'الأذكار', icon: ScrollText },
-  { id: 'tasbih', label: 'السبحة', icon: CircleDot },
-  { id: 'more', label: 'المزيد', icon: LayoutGrid },
+  { id: 'more', label: 'المزيد', icon: MoreHorizontal },
+  { id: 'adhkar', label: 'أذكار المسلم', icon: ScrollText },
+  { id: 'mushaf', label: 'قرآن', icon: BookOpen },
+  { id: 'settings', label: 'رسائل أذكاري', icon: Bell },
+  { id: 'home', label: 'أذكاري', icon: Home },
 ];
 
 const DESKTOP_NAV: { group: string; items: { id: AppRoute; label: string; icon: React.ComponentType<{ className?: string }> }[] }[] = [
@@ -107,9 +108,43 @@ export const AppShell: React.FC<Props> = ({
   const showBack = !PRIMARY_TAB_IDS.has(route);
 
   const isMobileTabActive = (id: AppRoute) => {
-    if (id === 'more') return !['home', 'mushaf', 'adhkar', 'tasbih'].includes(route);
+    if (id === 'more') return route === 'more';
+    if (id === 'settings') return route === 'settings';
     return route === id;
   };
+
+  const toArabicDigits = (value: number) =>
+    String(value).replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
+
+  const getDaysUntilRamadan = () => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const end = new Date(today);
+    end.setDate(end.getDate() + 400);
+    const formatter = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+    });
+
+    for (let cursor = new Date(today); cursor <= end; cursor.setDate(cursor.getDate() + 1)) {
+      const parts = formatter.formatToParts(cursor);
+      const month = Number(parts.find((part) => part.type === 'month')?.value);
+      const day = Number(parts.find((part) => part.type === 'day')?.value);
+      if (month === 9 && day === 1) {
+        if (cursor.getTime() === today.getTime()) return 0;
+        return Math.ceil((cursor.getTime() - today.getTime()) / 86400000);
+      }
+    }
+    return 0;
+  };
+
+  const [daysUntilRamadan, setDaysUntilRamadan] = useState(getDaysUntilRamadan);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setDaysUntilRamadan(getDaysUntilRamadan()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   return (
     <div className="min-h-screen flex bg-[#F7F2E7] dark:bg-[#091914] text-[#1B2B25] dark:text-[#EDE5D2]">
@@ -244,6 +279,17 @@ export const AppShell: React.FC<Props> = ({
             )}
           </div>
         </header>
+
+        <div className="sticky top-14 z-20 h-10 flex items-center justify-center border-b border-[#B89348]/20 dark:border-[#2A5142] bg-[#0E3B2E] text-[#F7F2E7] px-4">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-bold whitespace-nowrap">
+            <span className="text-lg leading-none" aria-hidden="true">🏮</span>
+            <span>باقي على رمضان</span>
+            <span className="min-w-7 h-7 px-2 inline-flex items-center justify-center rounded-full bg-[#B89348] text-[#08271E] tabular-nums">
+              {toArabicDigits(daysUntilRamadan)}
+            </span>
+            <span>يوم</span>
+          </div>
+        </div>
 
         {/* Scrollable Page Content */}
         <main

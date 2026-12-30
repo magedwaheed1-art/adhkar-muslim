@@ -14,7 +14,7 @@ import {
   DEFAULT_ADHAN_STORAGE_KEY,
   getAdhanTrack,
   getDefaultAdhanType,
-  playDefaultAdhanAudio,
+  playDefaultAdhanAudioWithTone,
   setDefaultAdhanType,
 } from '../lib/adhanAudio';
 import { syncPrayerWidget } from '../lib/prayerWidget';
@@ -60,9 +60,9 @@ export const PrayerTimesView: React.FC<Props> = ({ settings, onUpdateSettings })
 
   const selectedAdhan = getAdhanTrack(defaultAdhan);
   const testSelectedAdhan = async () => {
-    const played = await playDefaultAdhanAudio(settings.notifications.adhanVolume);
+    const played = await playDefaultAdhanAudioWithTone(settings.notifications.adhanVolume);
     setAdhanTestError(
-      played ? null : 'تعذر تشغيل ملف الأذان. تحقق من الاتصال أو حمّل التسجيل للعمل دون إنترنت.'
+      played ? null : 'تعذر تشغيل الصوت على هذا الجهاز.'
     );
   };
   const selectDefaultAdhan = (type: 'full' | 'short') => {

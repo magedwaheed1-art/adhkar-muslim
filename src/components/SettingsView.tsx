@@ -41,7 +41,7 @@ import {
   DEFAULT_ADHAN_STORAGE_KEY,
   getAdhanTrack,
   getDefaultAdhanType,
-  playDefaultAdhanAudio,
+  playDefaultAdhanAudioWithTone,
   setDefaultAdhanType,
 } from '../lib/adhanAudio';
 import {
@@ -160,12 +160,11 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
   };
 
   const handleTestAdhanVoice = async () => {
-    const played = await playDefaultAdhanAudio(settings.notifications.adhanVolume);
-    const title = getAdhanTrack(defaultAdhan).title;
+    const played = await playDefaultAdhanAudioWithTone(settings.notifications.adhanVolume);
     setNotifMessage(
       played
-        ? `جاري تشغيل «${title}».`
-        : 'تعذر تشغيل ملف الأذان. تحقق من الاتصال أو حمّل التسجيل للعمل دون إنترنت.'
+        ? 'جاري تشغيل الأذان أو التنبيه النغمي المدمج.'
+        : 'تعذر تشغيل الصوت على هذا الجهاز.'
     );
   };
 
@@ -627,7 +626,7 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
               </div>
 
               <label className="flex items-center justify-between gap-2 cursor-pointer">
-                <span>تشغيل الأذان المختار عند دخول وقت الصلاة</span>
+                <span>تشغيل الأذان عند دخول وقت الصلاة</span>
                 <input
                   type="checkbox"
                   checked={settings.notifications.adhanEnabled}
@@ -635,6 +634,9 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
                   className="accent-[#0E3B2E] w-4 h-4"
                 />
               </label>
+              <p className="text-[11px] leading-relaxed text-[#5C6B63] dark:text-[#B3C7BC]">
+                تستخدم إشعارات Android نغمة تنبيه مدمجة تعمل دون إنترنت، وليست تسجيلًا صوتيًا للأذان.
+              </p>
 
               <div className="flex items-center gap-3">
                 {settings.notifications.adhanVolume === 0 ? (

@@ -1,26 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  BookText,
   Check,
-  CheckSquare,
   ChevronLeft,
-  Clock,
   Copy,
-  EyeOff,
-  GraduationCap,
-  Headphones,
-  HelpCircle,
   MessageCircleQuestion,
-  Moon,
-  Radio,
-  Scale,
   Share2,
-  ShieldCheck,
-  Sparkles,
   Sun,
-  Trophy,
-  UserCircle2,
-  Volume2,
 } from 'lucide-react';
 import dailyAyahsRaw from '../data/dailyAyahs.json';
 import hadithsRaw from '../data/hadiths.json';
@@ -34,6 +19,7 @@ import {
 import { AppRoute, AppSettings, DailyAyah, HadithItem } from '../types';
 import { AppDownloadCard } from './AppDownloadCard';
 import { DailyStoriesStrip } from './DailyStoriesStrip';
+import { DailyHomeHighlights } from './DailyHomeHighlights';
 
 const dailyAyahs = dailyAyahsRaw as DailyAyah[];
 const hadiths = hadithsRaw as HadithItem[];
@@ -49,100 +35,6 @@ interface Props {
   onEnableNotifications: () => Promise<boolean>;
 }
 
-const COMPACT_SQUARE_CARDS: {
-  id: AppRoute;
-  title: string;
-  emoji: string;
-  bgClass: string;
-  adhkarCat?: number;
-}[] = [
-  {
-    id: 'adhkar',
-    title: 'أذكار الصباح',
-    emoji: '☀️',
-    bgClass: 'bg-[#FFF8E6] dark:bg-[#173326] border-[#E8D7A8] dark:border-[#2C5542]',
-    adhkarCat: 1001,
-  },
-  {
-    id: 'adhkar',
-    title: 'أذكار المساء',
-    emoji: '🌙',
-    bgClass: 'bg-[#F0F4F8] dark:bg-[#10262A] border-[#CED9E2] dark:border-[#21454A]',
-    adhkarCat: 1002,
-  },
-  {
-    id: 'duas',
-    title: 'الأدعية',
-    emoji: '🤲',
-    bgClass: 'bg-[#F2F7F3] dark:bg-[#122D22] border-[#C9DDCE] dark:border-[#214E3B]',
-  },
-  {
-    id: 'tasbih',
-    title: 'السبحة',
-    emoji: '📿',
-    bgClass: 'bg-[#FAF4EC] dark:bg-[#1B2C22] border-[#E2D2BA] dark:border-[#3A4D38]',
-  },
-  {
-    id: 'mushaf',
-    title: 'المصحف',
-    emoji: '📖',
-    bgClass: 'bg-[#F4F8F4] dark:bg-[#102B20] border-[#C7DCC9] dark:border-[#1E4739]',
-  },
-  {
-    id: 'hadith',
-    title: 'الأحاديث',
-    emoji: '📜',
-    bgClass: 'bg-[#FCF6EB] dark:bg-[#1A2A21] border-[#E4D6B8] dark:border-[#2F4638]',
-  },
-  {
-    id: 'asma',
-    title: 'أسماء الله الحسنى',
-    emoji: '✨',
-    bgClass: 'bg-[#FBF7EE] dark:bg-[#172B23] border-[#E6D9BE] dark:border-[#344A39]',
-  },
-  {
-    id: 'prophetsStories',
-    title: 'قصص الأنبياء',
-    emoji: '🕊️',
-    bgClass: 'bg-[#F3F6F8] dark:bg-[#112726] border-[#D0DCE2] dark:border-[#234341]',
-  },
-  {
-    id: 'islamicStories',
-    title: 'قصص إسلامية',
-    emoji: '🕌',
-    bgClass: 'bg-[#F5F7F1] dark:bg-[#132920] border-[#D5DEC9] dark:border-[#264636]',
-  },
-  {
-    id: 'qibla',
-    title: 'اتجاه القبلة',
-    emoji: '🧭',
-    bgClass: 'bg-[#F7F3EB] dark:bg-[#162922] border-[#DFD4BF] dark:border-[#2B4337]',
-  },
-];
-
-const MORE_SECTIONS: {
-  id: AppRoute;
-  title: string;
-  subtitle: string;
-  icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { id: 'fatwas', title: 'الفتاوى الدينية', subtitle: 'مرتبة حسب الموضوع', icon: Scale },
-  { id: 'qa', title: 'الأسئلة الدينية', subtitle: 'سؤال وجواب وبحث', icon: HelpCircle },
-  { id: 'challenge', title: 'التحدي اليومي', subtitle: 'تحدٍّ جديد وسلسلة أيام', icon: Trophy },
-  { id: 'ruqyah', title: 'الرقية الشرعية', subtitle: 'من القرآن والسنة', icon: ShieldCheck },
-  { id: 'tafsir', title: 'التفسير الميسر', subtitle: 'تفسير كل آية', icon: BookText },
-  { id: 'tajweed', title: 'أحكام التجويد', subtitle: 'الأسماء فوق المواضع', icon: Sparkles },
-  { id: 'hifz', title: 'إخفاء الآيات للحفظ', subtitle: 'تسميع ومراجعة', icon: EyeOff },
-  { id: 'audio', title: 'الصوتيات والقرّاء', subtitle: 'ياسر سلامة (حدر) والمنشاوي', icon: Headphones },
-  { id: 'radio', title: 'إذاعة القرآن', subtitle: 'بث مباشر ٢٤ ساعة', icon: Radio },
-  { id: 'prayer', title: 'مواقيت الصلاة', subtitle: 'توقيت مباشر وأذان', icon: Clock },
-  { id: 'adhan', title: 'الأذان', subtitle: 'عبد الباسط والطوبار والأذان المختصر', icon: Volume2 },
-  { id: 'friday', title: 'سنن الجمعة', subtitle: 'قائمة أسبوعية وأحاديث', icon: Sun },
-  { id: 'tracker', title: 'التتبع اليومي', subtitle: 'متابعة العبادات', icon: CheckSquare },
-  { id: 'ramadan', title: 'البرنامج الرمضاني', subtitle: 'الفجر للتراويح وإمساكية', icon: Moon },
-  { id: 'tuhfah', title: 'تحفة الأطفال', subtitle: '٦١ بيتاً كاملاً', icon: GraduationCap },
-  { id: 'account', title: 'حسابي', subtitle: 'المزامنة وحفظ التقدم', icon: UserCircle2 },
-];
 
 export const HomeView: React.FC<Props> = ({
   settings,
@@ -152,12 +44,12 @@ export const HomeView: React.FC<Props> = ({
   const [prayerErr, setPrayerErr] = useState(false);
   const [tick, setTick] = useState(0);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [dateNow, setDateNow] = useState(() => new Date());
 
   const dayOfYear = useMemo(() => {
-    const now = new Date();
-    const start = new Date(now.getFullYear(), 0, 0);
-    return Math.floor((now.getTime() - start.getTime()) / 86400000);
-  }, []);
+    const start = new Date(dateNow.getFullYear(), 0, 0);
+    return Math.floor((dateNow.getTime() - start.getTime()) / 86400000);
+  }, [dateNow]);
 
   const todayAyah = dailyAyahs[dayOfYear % dailyAyahs.length];
   const todayHadith = hadiths[dayOfYear % hadiths.length];
@@ -182,6 +74,11 @@ export const HomeView: React.FC<Props> = ({
 
   useEffect(() => {
     const id = window.setInterval(() => setTick((t) => t + 1), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setDateNow(new Date()), 60_000);
     return () => window.clearInterval(id);
   }, []);
 
@@ -221,12 +118,31 @@ export const HomeView: React.FC<Props> = ({
     }
   };
 
-  const isFriday = new Date().getDay() === 5;
+  const isFriday = dateNow.getDay() === 5;
+
+  const gregorianDate = new Intl.DateTimeFormat('ar-EG', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(dateNow);
+  const hijriDate = new Intl.DateTimeFormat('ar-EG-u-ca-islamic-umalqura', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(dateNow);
 
   return (
     <div className="space-y-4">
-      {/* 1) Instagram-style Daily Stories Strip at the very top (#38) */}
+      <section className="rounded-2xl bg-[#0E3B2E] text-[#FFFCF5] px-4 py-3.5 border border-[#B89348]/35">
+        <h2 className="font-quran text-xl sm:text-2xl font-bold">السلام عليكم ورحمة الله وبركاته</h2>
+        <p className="mt-1 text-xs sm:text-sm text-[#DFCFA9]">
+          {hijriDate} · {gregorianDate} م
+        </p>
+      </section>
+
       <DailyStoriesStrip />
+      <DailyHomeHighlights onNavigate={onNavigate} />
       <AppDownloadCard />
 
       {/* 2) Super-Compact Hero + Small Next Prayer Countdown Card (#38) + All 6 Prayers Strip */}
@@ -328,29 +244,6 @@ export const HomeView: React.FC<Props> = ({
         )}
       </section>
 
-      {/* 3) Unified Compact Small Square Icon Grid in Rows (#38) */}
-      <section aria-label="الأقسام الرئيسية">
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
-          {COMPACT_SQUARE_CARDS.map((card) => (
-            <button
-              key={card.title}
-              type="button"
-              onClick={() =>
-                onNavigate(card.id, card.adhkarCat ? { adhkarCat: card.adhkarCat } : undefined)
-              }
-              className={`aspect-square rounded-2xl border flex flex-col items-center justify-center gap-1.5 p-2 transition-transform active:scale-[0.96] hover:border-[#B89348] cursor-pointer shadow-xs ${card.bgClass}`}
-            >
-              <span className="text-2xl sm:text-[26px] leading-none select-none" aria-hidden="true">
-                {card.emoji}
-              </span>
-              <span className="text-[11px] sm:text-xs font-bold text-[#0E3B2E] dark:text-[#FFFCF5] text-center leading-tight line-clamp-2">
-                {card.title}
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-
       {/* Instant Q&A AI Screen Entry Card */}
       <button
         type="button"
@@ -397,48 +290,6 @@ export const HomeView: React.FC<Props> = ({
           <ChevronLeft className="w-4 h-4 text-[#0E3B2E] dark:text-[#DFCFA9] shrink-0" />
         </button>
       )}
-
-      {/* Remaining App Sections */}
-      <section>
-        <div className="flex items-center justify-between mb-2.5">
-          <h3 className="text-sm font-bold text-[#0E3B2E] dark:text-[#F7F2E7]">
-            أقسام أخرى
-          </h3>
-          <button
-            type="button"
-            onClick={() => onNavigate('more')}
-            className="text-xs font-medium text-[#5C6B63] dark:text-[#DFCFA9] hover:text-[#0E3B2E] cursor-pointer"
-          >
-            عرض المزيد
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-          {MORE_SECTIONS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onNavigate(item.id)}
-                className="flex items-start gap-2.5 p-3 rounded-2xl bg-[#FFFCF5] dark:bg-[#102820] border border-[#E5DCC6] dark:border-[#1E4739] hover:border-[#B89348] transition-colors text-right cursor-pointer min-h-[62px]"
-              >
-                <div className="w-8 h-8 rounded-xl bg-[#0E3B2E]/8 dark:bg-[#B89348]/15 flex items-center justify-center shrink-0 mt-0.5">
-                  <Icon className="w-4 h-4 text-[#0E3B2E] dark:text-[#DFCFA9]" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-[12.5px] font-bold text-[#1B2B25] dark:text-[#F7F2E7] leading-snug">
-                    {item.title}
-                  </div>
-                  <div className="text-[10.5px] text-[#5C6B63] dark:text-[#8DA399] mt-0.5 truncate">
-                    {item.subtitle}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
 
       {/* Daily Ayah & Hadith */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-stretch pt-1">

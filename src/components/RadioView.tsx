@@ -9,12 +9,15 @@ interface RadioStation {
   url: string;
 }
 
+let sharedRadioAudio: HTMLAudioElement | null = null;
+let sharedRadioStationId = 'cairo-quran';
+
 const DEFAULT_STATIONS: RadioStation[] = [
   {
     id: 'cairo-quran',
     name: 'إذاعة القرآن الكريم من القاهرة',
     subtitle: 'البث المباشر لإذاعة القرآن الكريم ٢٤ ساعة',
-    url: 'https://stream.radiojar.com/8s5u5tpdtwzuv',
+    url: 'https://n02.radiojar.com/8s5u5tpdtwzuv',
   },
   {
     id: 'tarateel',
@@ -35,7 +38,7 @@ export const RadioView: React.FC = () => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const [stations, setStations] = useState<RadioStation[]>(DEFAULT_STATIONS);
-  const [selectedId, setSelectedId] = useState<string>(DEFAULT_STATIONS[0].id);
+  const [selectedId, setSelectedId] = useState<string>(sharedRadioStationId);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -61,6 +64,9 @@ export const RadioView: React.FC = () => {
           }));
         if (apiList.length > 0) {
           setStations([...DEFAULT_STATIONS, ...apiList]);
+          if (apiList.some((station) => station.id === sharedRadioStationId)) {
+            setSelectedId(sharedRadioStationId);
+          }
         }
       })
       .catch(() => {
@@ -72,24 +78,30 @@ export const RadioView: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const audio = new Audio();
+    const audio = sharedRadioAudio ?? new Audio();
+    sharedRadioAudio = audio;
     audio.preload = 'none';
+    audio.setAttribute('playsinline', 'true');
     audioRef.current = audio;
+    setIsPlaying(!audio.paused && Boolean(audio.src));
 
     const onPlaying = () => {
       setIsLoading(false);
       setIsPlaying(true);
       setError(null);
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
     };
     const onWaiting = () => setIsLoading(true);
     const onPause = () => {
       setIsPlaying(false);
       setIsLoading(false);
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
     };
     const onError = () => {
       setIsPlaying(false);
       setIsLoading(false);
       setError('تعذر الاتصال بالبث المباشر حاليًا، جرّب إعادة الاتصال أو محطة أخرى.');
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
     };
 
     audio.addEventListener('playing', onPlaying);
@@ -102,14 +114,14 @@ export const RadioView: React.FC = () => {
       audio.removeEventListener('waiting', onWaiting);
       audio.removeEventListener('pause', onPause);
       audio.removeEventListener('error', onError);
-      audio.pause();
-      audio.src = '';
     };
   }, []);
 
   const startStation = async (station: RadioStation) => {
     const audio = audioRef.current;
     if (!audio) return;
+    sharedRadioStationId = station.id;
+    setSelectedId(station.id);
     stopQuranAudio();
     setError(null);
     setIsLoading(true);
@@ -117,6 +129,19 @@ export const RadioView: React.FC = () => {
     audio.src = station.url;
     audio.muted = muted;
     audio.load();
+    if ('mediaSession' in navigator && typeof MediaMetadata !== 'undefined') {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: station.name,
+        artist: 'إذاعة القرآن الكريم',
+        album: 'أذكار للمسلم',
+      });
+      navigator.mediaSession.playbackState = 'playing';
+      navigator.mediaSession.setActionHandler('play', () => {
+        void audio.play();
+      });
+      navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+      navigator.mediaSession.setActionHandler('stop', stopRadio);
+    }
     try {
       await audio.play();
       setIsPlaying(true);
@@ -124,6 +149,7 @@ export const RadioView: React.FC = () => {
       setIsPlaying(false);
       setIsLoading(false);
       setError('تعذر تشغيل البث المباشر، تحقق من الاتصال بالإنترنت.');
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
     }
   };
 
@@ -134,6 +160,12 @@ export const RadioView: React.FC = () => {
     audio.src = '';
     setIsPlaying(false);
     setIsLoading(false);
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.playbackState = 'none';
+      navigator.mediaSession.setActionHandler('play', null);
+      navigator.mediaSession.setActionHandler('pause', null);
+      navigator.mediaSession.setActionHandler('stop', null);
+    }
   };
 
   const handleTogglePlay = () => {
@@ -153,6 +185,7 @@ export const RadioView: React.FC = () => {
   };
 
   const handleSelectStation = (station: RadioStation) => {
+    sharedRadioStationId = station.id;
     setSelectedId(station.id);
     void startStation(station);
   };

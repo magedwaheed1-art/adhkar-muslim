@@ -1,194 +1,149 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  BadgeInfo,
   BookMarked,
   BookOpen,
   BookText,
+  CalendarDays,
   CheckSquare,
-  ChevronLeft,
+  CircleHelp,
   Clock,
   Compass,
-  Download,
   EyeOff,
+  Flower2,
   GraduationCap,
-  HandHeart,
-  Headphones,
-  HelpCircle,
-  MessageCircleQuestion,
+  HeartPulse,
+  Library,
   Moon,
-  Radio,
-  Scale,
-  Settings,
+  MoonStar,
+  MapPin,
+  ScrollText,
+  Search,
   ShieldCheck,
   Sparkles,
   Sun,
   Trophy,
-  UserCircle2,
-  Volume2,
 } from 'lucide-react';
-import { useAuthSync } from '../lib/authContext';
 import { AppRoute, AppSettings } from '../types';
-import { MushafDownloadButton } from './MushafDownloadButton';
-import { PWAInstallButton } from './PWAInstallButton';
 
 interface Props {
   settings: AppSettings;
   onNavigate: (route: AppRoute) => void;
+  onUpdateSettings: (next: AppSettings) => void;
 }
 
-const GROUPS: {
-  title: string;
-  items: { id: AppRoute; label: string; desc: string; icon: React.ComponentType<{ className?: string }> }[];
-}[] = [
+type MoreItem = {
+  id: AppRoute;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badge?: 'جديد' | 'محدّث';
+};
+
+const GROUPS: { title: string; items: MoreItem[] }[] = [
   {
-    title: 'القرآن وعلومه',
+    title: 'الأذكار والأدعية',
     items: [
-      { id: 'tafsir', label: 'التفسير الميسر', desc: 'تفسير الآيات كاملًا بحسب السورة أو الصفحة', icon: BookText },
-      { id: 'tajweed', label: 'أحكام التجويد', desc: 'شرح الأحكام مع وضع أسمائها فوق مواضعها', icon: Sparkles },
-      { id: 'hifz', label: 'إخفاء الآيات للحفظ', desc: 'اختبار الحفظ بإخفاء الكلمات أو الآيات', icon: EyeOff },
-      { id: 'audio', label: 'الصوتيات والقرّاء', desc: 'الشيخ ياسر سلامة (حدر) والمنشاوي (مرتل)', icon: Headphones },
-      { id: 'radio', label: 'إذاعة القرآن الكريم', desc: 'بث مباشر ٢٤ ساعة وتلاوات متواصلة بزر تشغيل وإيقاف', icon: Radio },
-      { id: 'tuhfah', label: 'تحفة الأطفال', desc: 'المتن كاملًا (٦١ بيتًا) مع وضع الحفظ', icon: GraduationCap },
+      { id: 'duas', label: 'مكتبة الأدعية', icon: Library, badge: 'جديد' },
+      { id: 'ruqyah', label: 'الرقية الشرعية', icon: ShieldCheck },
+      { id: 'tasbih', label: 'المسبحة الإلكترونية', icon: Flower2, badge: 'محدّث' },
+      { id: 'instantQa', label: 'بماذا تشعر؟', icon: HeartPulse },
+      { id: 'adhkar', label: 'أذكار المسلم', icon: ScrollText },
+      { id: 'adhkar', label: 'أذكاري', icon: HeartPulse },
+      { id: 'radio', label: 'سكينة', icon: MoonStar },
     ],
   },
   {
-    title: 'الفتاوى والأسئلة والتحدي اليومي',
+    title: 'القرآن والحديث',
     items: [
-      { id: 'instantQa', label: 'سؤال وجواب فوري', desc: 'محادثة ذكية تجيبك في أي موضوع بعربي بسيط', icon: MessageCircleQuestion },
-      { id: 'fatwas', label: 'الفتاوى الدينية', desc: 'فتاوى ميسرة في الطهارة والصلاة والصيام والزكاة مع البحث', icon: Scale },
-      { id: 'qa', label: 'الأسئلة الدينية', desc: 'أسئلة وأجوبة دينية مع وضع الاختبار والبحث السريع', icon: HelpCircle },
-      { id: 'challenge', label: 'التحدي الإسلامي اليومي', desc: 'تحدٍّ جديد كل يوم مع عداد الأيام المتتالية', icon: Trophy },
+      { id: 'asma', label: 'أسماء الله الحسنى', icon: Sparkles },
+      { id: 'mushaf', label: 'قرآن', icon: BookOpen },
+      { id: 'hadith', label: 'الأربعون النووية', icon: BookMarked },
+      { id: 'hifz', label: 'حفظ', icon: EyeOff, badge: 'جديد' },
+      { id: 'mushaf', label: 'ختمة', icon: BookText },
+      { id: 'friday', label: 'سنن النبي ﷺ', icon: Sun },
+      { id: 'hadith', label: 'الأحاديث النبوية', icon: BadgeInfo, badge: 'جديد' },
+      { id: 'tajweed', label: 'تعلّم التجويد', icon: GraduationCap, badge: 'جديد' },
     ],
   },
   {
-    title: 'العبادات والقصص والمواقيت',
+    title: 'العبادات اليومية',
     items: [
-      { id: 'hadith', label: 'حديث اليوم والأربعون النووية', desc: 'الأحاديث النبوية الصحيحة كاملة مع البحث والمشاركة', icon: BookMarked },
-      { id: 'asma', label: 'أسماء الله الحسنى', desc: 'الأسماء التسعة والتسعون مع معانيها الميسرة', icon: Sparkles },
-      { id: 'prophetsStories', label: 'قصص الأنبياء', desc: 'قصص الأنبياء عليهم السلام بخط كبير ومريح للقراءة', icon: BookOpen },
-      { id: 'islamicStories', label: 'قصص إسلامية', desc: 'قصص السيرة والصحابة مع المفضلة وتكبير الخط', icon: BookText },
-      { id: 'prayer', label: 'مواقيت الصلاة', desc: 'توقيت مباشر حسب مدينتك أو موقعك', icon: Clock },
-      { id: 'adhan', label: 'الأذان', desc: 'أذان عبد الباسط والطوبار، والأذان المختصر للإشعارات', icon: Volume2 },
-      { id: 'qibla', label: 'بوصلة القبلة', desc: 'تحديد اتجاه القبلة مع حركة الهاتف', icon: Compass },
-      { id: 'duas', label: 'الأدعية الجاهزة', desc: 'أدعية الرزق، الشفاء، فك الكرب، والوالدين', icon: HandHeart },
-      { id: 'ramadan', label: 'البرنامج الرمضاني والإمساكية', desc: 'جدول يومي من الفجر للتراويح وإمساكية رمضان ١٤٤٨ هـ', icon: Moon },
-      { id: 'ruqyah', label: 'الرقية الشرعية', desc: 'آيات وأدعية نبوية ثابتة بالعدّادات', icon: ShieldCheck },
-      { id: 'friday', label: 'سنن الجمعة', desc: 'قائمة السنن الأسبوعية والأحاديث الصحيحة', icon: Sun },
-      { id: 'tracker', label: 'التتبع اليومي', desc: 'متابعة الصلوات والأذكار وورد القرآن', icon: CheckSquare },
-    ],
-  },
-  {
-    title: 'التطبيق',
-    items: [
-      { id: 'settings', label: 'الإعدادات والإشعارات', desc: 'المظهر، المدينة، التنبيهات، والتخزين دون إنترنت', icon: Settings },
+      { id: 'qibla', label: 'بوصلة القبلة', icon: Compass, badge: 'محدّث' },
+      { id: 'tracker', label: 'متعقب العادة', icon: CheckSquare },
+      { id: 'friday', label: 'سنن الجمعة', icon: Clock },
+      { id: 'ramadan', label: 'رمضان', icon: Moon, badge: 'محدّث' },
+      { id: 'ramadan', label: 'سجل الصيام والقضاء', icon: CalendarDays, badge: 'جديد' },
+      { id: 'prayer', label: 'أقرب المساجد', icon: MapPin },
+      { id: 'ramadan', label: 'أيام مهمة', icon: Trophy },
+      { id: 'settings', label: 'دليل', icon: CircleHelp, badge: 'جديد' },
     ],
   },
 ];
 
-export const MoreView: React.FC<Props> = ({ settings, onNavigate }) => {
-  const { user, profile, syncStatus } = useAuthSync();
-  const accountTitle = user
-    ? `حسابي · ${profile?.displayName || user.displayName || user.email?.split('@')[0] || 'مسجّل الدخول'}`
-    : 'حسابي والمزامنة السحابية';
-  const accountDesc = user
-    ? syncStatus === 'syncing'
-      ? 'جاري مزامنة بياناتك على السحابة...'
-      : syncStatus === 'offline'
-      ? 'الحفظ يعمل محليًا وستتم المزامنة عند عودة الإنترنت'
-      : 'حسابك نشط وبياناتك محفوظة ومزامنة تلقائيًا'
-    : 'تسجيل الدخول أو إنشاء حساب لحفظ بياناتك ومزامنتها بين الأجهزة (اختياري)';
+export const MoreView: React.FC<Props> = ({ settings, onNavigate, onUpdateSettings }) => {
+  const [query, setQuery] = useState('');
+  const normalizedQuery = query.trim();
+  const filteredGroups = useMemo(
+    () =>
+      GROUPS.map((group) => ({
+        ...group,
+        items: normalizedQuery
+          ? group.items.filter((item) => item.label.includes(normalizedQuery))
+          : group.items,
+      })).filter((group) => group.items.length > 0),
+    [normalizedQuery]
+  );
+
+  const toggleTheme = () => {
+    onUpdateSettings({ ...settings, theme: settings.theme === 'dark' ? 'light' : 'dark' });
+  };
 
   return (
-    <div className="space-y-6">
-      <section>
-        <h2 className="text-xs font-semibold text-[#5C6B63] dark:text-[#8DA399] mb-2 px-1">
-          صفحة التطبيق وتحميل APK
-        </h2>
-        <a
-          href="/landing.html"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-[#0E3B2E] text-[#FFFCF5] hover:bg-[#134A3A] transition-colors text-right cursor-pointer min-h-[64px] shadow-sm"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#B89348]/25 flex items-center justify-center shrink-0">
-              <Download className="w-5 h-5 text-[#DFCFA9]" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-sm font-bold truncate">
-                الموقع الرسمي وتحميل APK
-              </div>
-              <div className="text-xs text-[#DFCFA9] truncate mt-0.5">
-                صفحة التعريف بالبرنامج، صور التطبيق، وتحميل مباشر لأجهزة أندرويد
-              </div>
-            </div>
-          </div>
-          <ChevronLeft className="w-4 h-4 text-[#DFCFA9] shrink-0" />
-        </a>
-      </section>
-
-      <section>
-        <h2 className="text-xs font-semibold text-[#5C6B63] dark:text-[#8DA399] mb-2 px-1">
-          الحساب والنسخ السحابي
-        </h2>
+    <div className="space-y-5">
+      <div className="flex items-center gap-2">
+        <label className="flex-1 h-11 rounded-xl bg-[#FFFCF5] dark:bg-[#102820] border border-[#E5DCC6] dark:border-[#1E4739] flex items-center gap-2 px-3">
+          <Search className="w-4 h-4 text-[#5C6B63] dark:text-[#8DA399] shrink-0" />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="ابحث في الأقسام"
+            className="w-full min-w-0 bg-transparent outline-none text-sm text-[#1B2B25] dark:text-[#F7F2E7] placeholder:text-[#5C6B63]"
+          />
+        </label>
         <button
           type="button"
-          onClick={() => onNavigate('account')}
-          className="w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-[#FFFCF5] dark:bg-[#102820] border border-[#E5DCC6] dark:border-[#1E4739] hover:border-[#B89348] transition-colors text-right cursor-pointer min-h-[64px]"
+          onClick={toggleTheme}
+          aria-label={settings.theme === 'dark' ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي'}
+          className="h-11 w-11 shrink-0 rounded-xl bg-[#FFFCF5] dark:bg-[#102820] border border-[#E5DCC6] dark:border-[#1E4739] flex items-center justify-center text-[#0E3B2E] dark:text-[#DFCFA9]"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="relative w-10 h-10 rounded-xl bg-[#0E3B2E]/10 dark:bg-[#B89348]/20 flex items-center justify-center shrink-0">
-              <UserCircle2 className="w-5 h-5 text-[#0E3B2E] dark:text-[#DFCFA9]" />
-              {user && (
-                <span className="absolute -top-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-[#FFFCF5] dark:ring-[#102820]" />
-              )}
-            </div>
-            <div className="min-w-0">
-              <div className="text-sm font-bold text-[#1B2B25] dark:text-[#F7F2E7] truncate">
-                {accountTitle}
-              </div>
-              <div className="text-xs text-[#5C6B63] dark:text-[#8DA399] truncate mt-0.5">
-                {accountDesc}
-              </div>
-            </div>
-          </div>
-          <ChevronLeft className="w-4 h-4 text-[#5C6B63] dark:text-[#8DA399] shrink-0" />
+          {settings.theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
         </button>
-      </section>
+      </div>
 
-      <PWAInstallButton variant="card" />
-
-      {/* Full 604-page Mushaf Offline Download card moved here from Home (#32, #37) */}
-      <MushafDownloadButton quality={settings.mushafQuality} variant="card" />
-
-      {GROUPS.map((group) => (
+      {filteredGroups.map((group) => (
         <section key={group.title}>
-          <h2 className="text-xs font-semibold text-[#5C6B63] dark:text-[#8DA399] mb-2 px-1">
+          <h2 className="text-sm font-bold text-[#0E3B2E] dark:text-[#F7F2E7] mb-2.5 px-1">
             {group.title}
           </h2>
-          <div className="rounded-2xl bg-[#FFFCF5] dark:bg-[#102820] border border-[#E5DCC6] dark:border-[#1E4739] divide-y divide-[#E5DCC6]/70 dark:divide-[#1E4739] overflow-hidden">
+          <div className="grid grid-cols-4 gap-2 sm:gap-3">
             {group.items.map((item) => {
               const Icon = item.icon;
               return (
                 <button
-                  key={item.id}
+                  key={`${item.id}-${item.label}`}
                   type="button"
                   onClick={() => onNavigate(item.id)}
-                  className="w-full flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[#0E3B2E]/4 dark:hover:bg-white/5 transition-colors text-right cursor-pointer min-h-[64px]"
+                  className="relative min-w-0 aspect-[1/1.02] rounded-2xl bg-[#102820] border border-[#1E4739] flex flex-col items-center justify-center gap-2 p-2 text-center shadow-sm hover:border-[#63C78B] active:scale-[0.98] transition-all cursor-pointer"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#0E3B2E]/8 dark:bg-[#B89348]/15 flex items-center justify-center shrink-0">
-                      <Icon className="w-5 h-5 text-[#0E3B2E] dark:text-[#DFCFA9]" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-[#1B2B25] dark:text-[#F7F2E7]">
-                        {item.label}
-                      </div>
-                      <div className="text-xs text-[#5C6B63] dark:text-[#8DA399] truncate mt-0.5">
-                        {item.desc}
-                      </div>
-                    </div>
-                  </div>
-                  <ChevronLeft className="w-4 h-4 text-[#5C6B63] dark:text-[#8DA399] shrink-0" />
+                  {item.badge && (
+                    <span className="absolute top-1.5 right-1.5 rounded-full bg-[#B89348] px-1.5 py-0.5 text-[8px] sm:text-[9px] font-bold text-[#08271E]">
+                      {item.badge}
+                    </span>
+                  )}
+                  <Icon className="w-5 h-5 sm:w-6 sm:h-6 text-[#63C78B] shrink-0" />
+                  <span className="text-[10px] sm:text-xs font-bold text-[#F7F2E7] leading-tight line-clamp-2">
+                    {item.label}
+                  </span>
                 </button>
               );
             })}

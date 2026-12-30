@@ -3,9 +3,10 @@ import { Check, ChevronLeft, ChevronRight, Copy, Pause, Play, Share2, X } from '
 import { getNavHistoryState, pushSubViewHistory } from '../lib/navHistory';
 import { shareIslamicText } from '../lib/share';
 import { getTodayKey, readStorage, STORAGE_KEYS, writeStorage } from '../lib/storage';
+import dailyHomeContent from '../data/dailyHomeContent.json';
 
 interface StoryCard {
-  id: 'dhikr' | 'dua' | 'tasbih' | 'salawat';
+  id: 'dhikr' | 'dua' | 'tasbih' | 'salawat' | 'question' | 'fact' | 'story';
   label: string;
   emoji: string;
   title: string;
@@ -54,7 +55,12 @@ const DAILY_SALAWAT = [
 const STORY_DURATION_MS = 7000;
 
 export const DailyStoriesStrip: React.FC = () => {
-  const todayKey = getTodayKey();
+  const [todayKey, setTodayKey] = useState(() => getTodayKey());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setTodayKey(getTodayKey()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const stories = useMemo<StoryCard[]>(() => {
     const now = new Date();
@@ -65,6 +71,10 @@ export const DailyStoriesStrip: React.FC = () => {
     const u = DAILY_DUA[dayOfYear % DAILY_DUA.length];
     const t = DAILY_TASBIH[dayOfYear % DAILY_TASBIH.length];
     const s = DAILY_SALAWAT[dayOfYear % DAILY_SALAWAT.length];
+
+    const question = dailyHomeContent.questions[dayOfYear % dailyHomeContent.questions.length];
+    const fact = dailyHomeContent.facts[dayOfYear % dailyHomeContent.facts.length];
+    const dailyStory = dailyHomeContent.stories[dayOfYear % dailyHomeContent.stories.length];
 
     return [
       {
@@ -103,8 +113,35 @@ export const DailyStoriesStrip: React.FC = () => {
         reference: s.ref,
         bgGradient: 'from-[#1C2F23] via-[#0E3B2E] to-[#3A2F16]',
       },
+      {
+        id: 'question',
+        label: 'سؤال اليوم',
+        emoji: '❔',
+        title: 'سؤال اليوم',
+        text: question.question,
+        reference: question.reference,
+        bgGradient: 'from-[#102A36] via-[#0E3B2E] to-[#1E4B3C]',
+      },
+      {
+        id: 'fact',
+        label: 'هل تعلم؟',
+        emoji: '💡',
+        title: 'هل تعلم؟',
+        text: fact.text,
+        reference: fact.reference,
+        bgGradient: 'from-[#2A2212] via-[#1B3A2C] to-[#0E3B2E]',
+      },
+      {
+        id: 'story',
+        label: 'قصة دينية',
+        emoji: '📖',
+        title: dailyStory.title,
+        text: dailyStory.text,
+        reference: dailyStory.reference,
+        bgGradient: 'from-[#1C2F23] via-[#0E3B2E] to-[#3A2F16]',
+      },
     ];
-  }, []);
+  }, [todayKey]);
 
   const [viewedIds, setViewedIds] = useState<string[]>(() => {
     const saved = readStorage<{ date: string; ids: string[] }>(STORAGE_KEYS.storiesViewed, {
@@ -119,6 +156,14 @@ export const DailyStoriesStrip: React.FC = () => {
   const [progress, setProgress] = useState(0);
   const [copied, setCopied] = useState(false);
   const pushedModalRef = useRef(false);
+
+  useEffect(() => {
+    const saved = readStorage<{ date: string; ids: string[] }>(STORAGE_KEYS.storiesViewed, {
+      date: todayKey,
+      ids: [],
+    });
+    setViewedIds(saved.date === todayKey ? saved.ids : []);
+  }, [todayKey]);
 
   const markViewed = (id: string) => {
     setViewedIds((prev) => {
@@ -274,7 +319,7 @@ export const DailyStoriesStrip: React.FC = () => {
           aria-label={activeStory.title}
         >
           {/* Top Progress Bars */}
-          <div className="pt-safe px-3 pt-3 grid grid-cols-4 gap-1.5">
+          <div className="pt-safe px-3 pt-3 grid grid-cols-7 gap-1.5">
             {stories.map((s, idx) => (
               <div key={s.id} className="h-1 rounded-full bg-white/25 overflow-hidden">
                 <div

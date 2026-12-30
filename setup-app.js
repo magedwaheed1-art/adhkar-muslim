@@ -1,13 +1,16 @@
 import fs from 'fs';
 import { execFileSync } from 'node:child_process';
+import { buildAdhanAlertWav } from './tools/adhan-alert-wav.js';
 
 const dirs = [
   'android/app/src/main/res/layout',
   'android/app/src/main/res/xml',
   'android/app/src/main/res/drawable',
+  'android/app/src/main/res/raw',
   'android/app/src/main/java/com/maged/adhkarmuslim'
 ];
 dirs.forEach(d => fs.mkdirSync(d, { recursive: true }));
+fs.writeFileSync('android/app/src/main/res/raw/adhan_alert.wav', buildAdhanAlertWav());
 
 const ns = 'http://schemas.android.com/apk/res/android';
 
@@ -157,13 +160,13 @@ fs.writeFileSync('android/app/src/main/res/drawable/prayer_next_bg.xml', `<?xml 
 </layer-list>`);
 
 fs.writeFileSync('android/app/src/main/res/layout/tasbih_widget.xml', `<?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="${ns}" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="4dp">
-    <LinearLayout android:id="@+id/tasbih_btn" android:layout_width="130dp" android:layout_height="130dp" android:layout_centerInParent="true" android:background="@drawable/tasbih_bg" android:orientation="vertical" android:gravity="center">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="سُبْحَانَ اللَّهِ" android:textColor="#D4AF37" android:textSize="12sp" android:textStyle="bold"/>
-        <TextView android:id="@+id/tasbih_count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="#FFFFFF" android:textSize="32sp" android:textStyle="bold"/>
-        <TextView android:id="@+id/tasbih_reset" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="تصفير ↺" android:textColor="#A7F3D0" android:textSize="11sp" android:padding="4dp"/>
+<LinearLayout xmlns:android="${ns}" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="6dp" android:gravity="center" android:orientation="vertical">
+    <TextView android:id="@+id/tasbih_btn" android:layout_width="96dp" android:layout_height="96dp" android:background="@drawable/tasbih_bg" android:gravity="center" android:text="0" android:textColor="#FFFFFF" android:textSize="32sp" android:textStyle="bold"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center" android:layout_marginTop="4dp">
+        <TextView android:id="@+id/tasbih_increment" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:gravity="center" android:text="تسبيح" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" android:background="#175943"/>
+        <TextView android:id="@+id/tasbih_reset" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginStart="4dp" android:gravity="center" android:text="تصفير" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" android:background="#175943"/>
     </LinearLayout>
-</RelativeLayout>`);
+</LinearLayout>`);
 
 fs.writeFileSync('android/app/src/main/res/layout/prayer_widget.xml', `<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="${ns}" android:id="@+id/prayer_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/prayer_bg" android:orientation="vertical" android:padding="12dp">
@@ -199,7 +202,7 @@ fs.writeFileSync('android/app/src/main/res/layout/prayer_widget.xml', `<?xml ver
     </LinearLayout>
 </LinearLayout>`);
 fs.writeFileSync('android/app/src/main/res/xml/tasbih_info.xml', `<?xml version="1.0" encoding="utf-8"?>
-<appwidget-provider xmlns:android="${ns}" android:minWidth="110dp" android:minHeight="110dp" android:updatePeriodMillis="0" android:initialLayout="@layout/tasbih_widget" android:widgetCategory="home_screen"/>`);
+<appwidget-provider xmlns:android="${ns}" android:minWidth="150dp" android:minHeight="150dp" android:minResizeWidth="120dp" android:minResizeHeight="120dp" android:resizeMode="horizontal|vertical" android:updatePeriodMillis="0" android:initialLayout="@layout/tasbih_widget" android:widgetCategory="home_screen"/>`);
 
 fs.writeFileSync('android/app/src/main/res/xml/prayer_info.xml', `<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="${ns}" android:minWidth="260dp" android:minHeight="250dp" android:updatePeriodMillis="1800000" android:resizeMode="horizontal|vertical" android:initialLayout="@layout/prayer_widget" android:widgetCategory="home_screen"/>`);
@@ -226,8 +229,9 @@ public class TasbihWidget extends AppWidgetProvider {
     static void update(Context c, AppWidgetManager m, int id) {
         int n = c.getSharedPreferences("T", Context.MODE_PRIVATE).getInt("c", 0);
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.tasbih_widget);
-        v.setTextViewText(R.id.tasbih_count, String.valueOf(n));
+        v.setTextViewText(R.id.tasbih_btn, String.valueOf(n));
         v.setOnClickPendingIntent(R.id.tasbih_btn, PendingIntent.getBroadcast(c, 1, new Intent(c, TasbihWidget.class).setAction(INC), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        v.setOnClickPendingIntent(R.id.tasbih_increment, PendingIntent.getBroadcast(c, 3, new Intent(c, TasbihWidget.class).setAction(INC), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         v.setOnClickPendingIntent(R.id.tasbih_reset, PendingIntent.getBroadcast(c, 2, new Intent(c, TasbihWidget.class).setAction(RST), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         m.updateAppWidget(id, v);
     }

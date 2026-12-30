@@ -343,7 +343,6 @@ export const AuthSyncProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (cleanName) {
         await updateProfile(cred.user, { displayName: cleanName });
       }
-      await ensureUserProfileDoc(cred.user);
       setProfile({
         uid: cred.user.uid,
         displayName: cleanName || cred.user.displayName || '',

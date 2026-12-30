@@ -55,6 +55,16 @@ export const ADHAN_TRACKS: AdhanTrack[] = [
 
 const objectUrlCache = new Map<AdhanType, string>();
 let prayerAdhanAudio: HTMLAudioElement | null = null;
+let embeddedAdhanContext: AudioContext | null = null;
+
+const ADHAN_TONE_NOTES = [
+  { frequency: 784, duration: 0.42 },
+  { frequency: 988, duration: 0.42 },
+  { frequency: 1175, duration: 0.42 },
+  { frequency: 988, duration: 0.42 },
+  { frequency: 784, duration: 0.42 },
+];
+const ADHAN_TONE_GAP = 0.08;
 
 function resolveAbsoluteUrl(relativePath: string): string {
   if (typeof window === 'undefined') return relativePath;
@@ -279,6 +289,67 @@ export async function playDefaultAdhanAudio(volume = 0.9): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export function primeEmbeddedAdhanAudio(): void {
+  if (typeof window === 'undefined' || !window.AudioContext) return;
+  try {
+    embeddedAdhanContext ??= new AudioContext();
+    if (embeddedAdhanContext.state === 'suspended') {
+      void embeddedAdhanContext.resume().catch(() => undefined);
+    }
+  } catch {
+    embeddedAdhanContext = null;
+  }
+}
+
+export async function playEmbeddedAdhanTone(volume = 0.9): Promise<boolean> {
+  if (typeof window === 'undefined' || !window.AudioContext) return false;
+  try {
+    embeddedAdhanContext ??= new AudioContext();
+    const context = embeddedAdhanContext;
+    if (context.state !== 'running') await context.resume();
+
+    const output = context.createGain();
+    output.gain.value = Math.max(0, Math.min(1, volume)) * 0.32;
+    output.connect(context.destination);
+
+    let startAt = context.currentTime + 0.02;
+    for (const note of ADHAN_TONE_NOTES) {
+      const oscillator = context.createOscillator();
+      const envelope = context.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = note.frequency;
+      envelope.gain.setValueAtTime(0, startAt);
+      envelope.gain.linearRampToValueAtTime(1, startAt + 0.025);
+      envelope.gain.setValueAtTime(1, startAt + note.duration - 0.06);
+      envelope.gain.linearRampToValueAtTime(0, startAt + note.duration);
+      oscillator.connect(envelope);
+      envelope.connect(output);
+      oscillator.start(startAt);
+      oscillator.stop(startAt + note.duration);
+      startAt += note.duration + ADHAN_TONE_GAP;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function playDefaultAdhanAudioWithTone(volume = 0.9): Promise<boolean> {
+  primeEmbeddedAdhanAudio();
+  const cached = await isAdhanCached(getDefaultAdhanType());
+  if (!cached && typeof navigator !== 'undefined' && !navigator.onLine) {
+    return playEmbeddedAdhanTone(volume);
+  }
+
+  const played = await Promise.race([
+    playDefaultAdhanAudio(volume),
+    new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), 2500)),
+  ]);
+  if (played) return true;
+  stopPrayerAdhanAudio();
+  return playEmbeddedAdhanTone(volume);
 }
 
 export function stopPrayerAdhanAudio(): void {

@@ -23,6 +23,7 @@ export const TasbihView: React.FC<Props> = ({ settings, onUpdateSettings }) => {
   const [newText, setNewText] = useState('');
   const [newTarget, setNewTarget] = useState(33);
   const [pulse, setPulse] = useState(false);
+  const [counterScale, setCounterScale] = useState(1);
   const [showShortcutGuide, setShowShortcutGuide] = useState(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const pushedGuideRef = useRef(false);
@@ -197,17 +198,14 @@ export const TasbihView: React.FC<Props> = ({ settings, onUpdateSettings }) => {
 
       {/* Main Tactile Counter Ring */}
       <div className="p-6 sm:p-8 rounded-3xl bg-[#FFFCF5] dark:bg-[#102820] border border-[#E5DCC6] dark:border-[#1E4739] flex flex-col items-center gap-6">
-        <p className="font-quran text-2xl sm:text-3xl text-center text-[#0E3B2E] dark:text-[#F7F2E7] leading-relaxed min-h-[48px]">
-          {activePreset.text}
-        </p>
-
         <button
           type="button"
           onClick={handleTap}
-          aria-label="اضغط للتسبيح"
-          className={`relative w-60 h-60 flex items-center justify-center rounded-full cursor-pointer select-none transition-transform duration-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#B89348]/40 ${
+          aria-label={`عداد التسبيح ${toArabicDigits(state.currentCount)}`}
+          className={`relative flex items-center justify-center rounded-full cursor-pointer select-none transition-transform duration-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#B89348]/40 ${
             pulse ? 'scale-[0.96]' : 'scale-100'
           }`}
+          style={{ width: `${240 * counterScale}px`, height: `${240 * counterScale}px` }}
         >
           <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 240 240">
             <circle
@@ -234,18 +232,26 @@ export const TasbihView: React.FC<Props> = ({ settings, onUpdateSettings }) => {
               />
             )}
           </svg>
-          <div className="w-48 h-48 rounded-full bg-[#0E3B2E] text-[#F7F2E7] shadow-lg flex flex-col items-center justify-center gap-1 hover:bg-[#175943] transition-colors">
-            <span className="text-5xl font-bold tabular-nums leading-none">
+          <div
+            className="rounded-full bg-[#0E3B2E] text-[#F7F2E7] shadow-lg flex items-center justify-center hover:bg-[#175943] transition-colors"
+            style={{ width: `${192 * counterScale}px`, height: `${192 * counterScale}px` }}
+          >
+            <span className="font-bold tabular-nums leading-none" style={{ fontSize: `${48 * counterScale}px` }}>
               {toArabicDigits(state.currentCount)}
-            </span>
-            <span className="text-xs text-[#DFCFA9] mt-1 tabular-nums">
-              {cycleTarget > 0 ? `من ${toArabicDigits(cycleTarget)}` : 'عداد مفتوح'}
             </span>
           </div>
         </button>
 
         {/* Controls Bar */}
         <div className="w-full flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={handleTap}
+            className="inline-flex items-center gap-1.5 px-5 min-h-[40px] rounded-xl bg-[#0E3B2E] text-[#FFFCF5] text-xs font-bold cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>تسبيح</span>
+          </button>
           <button
             type="button"
             onClick={handleReset}
@@ -281,6 +287,21 @@ export const TasbihView: React.FC<Props> = ({ settings, onUpdateSettings }) => {
             <span>صوت</span>
           </button>
         </div>
+
+        <label className="w-full max-w-sm flex items-center gap-3 text-xs font-semibold text-[#5C6B63] dark:text-[#A6B8AF]">
+          <span>تصغير</span>
+          <input
+            type="range"
+            min="0.75"
+            max="1.25"
+            step="0.05"
+            value={counterScale}
+            onChange={(event) => setCounterScale(Number(event.target.value))}
+            aria-label="تغيير حجم السبحة"
+            className="flex-1 accent-[#0E3B2E]"
+          />
+          <span>تكبير</span>
+        </label>
 
         {/* Target Selector */}
         <div className="flex items-center gap-1.5 flex-wrap justify-center">
