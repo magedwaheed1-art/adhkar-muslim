@@ -119,9 +119,13 @@ export const AppShell: React.FC<Props> = ({
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F7F2E7] dark:bg-[#091914] text-[#1B2B25] dark:text-[#EDE5D2]">
+    <div className={`min-h-screen flex text-[#1B2B25] dark:text-[#EDE5D2] ${
+      route === 'home' ? 'dark bg-[#091914] text-[#EDE5D2]' : 'bg-[#F7F2E7] dark:bg-[#091914]'
+    }`}>
       {/* Desktop Right RTL Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:right-0 bg-[#FFFCF5] dark:bg-[#0D211A] border-l border-[#E5DCC6] dark:border-[#1B3D31] z-30">
+      <aside className={`hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:right-0 border-l z-30 ${
+        route === 'home' ? 'bg-[#0D211A] border-[#1B3D31]' : 'bg-[#FFFCF5] dark:bg-[#0D211A] border-[#E5DCC6] dark:border-[#1B3D31]'
+      }`}>
         <div className="pt-6 pb-4 px-5 flex flex-col items-center border-b border-[#E5DCC6]/70 dark:border-[#1B3D31]">
           <button
             type="button"
@@ -185,38 +189,46 @@ export const AppShell: React.FC<Props> = ({
             : 'bg-[#F7F2E7]/90 dark:bg-[#091914]/90 backdrop-blur-md border-b border-[#E5DCC6]/80 dark:border-[#1B3D31]'
         }`}>
           {route === 'home' ? (
-            <>
-              <div className="flex items-center gap-2 min-w-0">
+            <div className="flex w-full items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('home')}
+                  aria-label="الرئيسية"
+                  className="flex shrink-0 flex-col items-center"
+                >
+                  <img
+                    src={APP_ICON_URL}
+                    alt="شعار تطبيق ماجد"
+                    referrerPolicy="no-referrer"
+                    className="h-9 w-9 rounded-xl object-cover ring-1 ring-emerald-300/35"
+                  />
+                  <span className="mt-0.5 font-quran text-[9px] leading-none font-bold text-emerald-200">ماجد</span>
+                </button>
+                <h1 className="truncate whitespace-nowrap text-base font-bold text-white sm:text-lg">الأذكار الكاملة</h1>
+              </div>
+              <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+                <span className="max-w-24 truncate font-calligraphy text-[11px] font-bold leading-none text-[#F5C75B] sm:max-w-none sm:text-base">
+                  {user?.displayName || 'ماجد وحيد'}
+                </span>
                 <button
                   type="button"
                   onClick={() => onNavigate('account')}
-                  aria-label="الحساب والإعدادات"
-                  className="w-9 h-9 flex items-center justify-center rounded-full bg-white/5 text-[#F7F2E7] cursor-pointer"
+                  aria-label="الحساب الشخصي"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-[#F7F2E7]"
                 >
-                  <UserCircle2 className="w-5 h-5" />
+                  <UserCircle2 className="h-5 w-5" />
                 </button>
-                <span className="inline-flex items-center gap-1 min-h-8 px-2.5 rounded-full border border-[#D8B85B]/35 bg-[#08271E]/70 text-[11px] font-bold text-[#F5C75B]">
-                  <span aria-hidden="true">🔥</span>
-                  <span className="tabular-nums">٣/٣</span>
-                </span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('settings')}
+                  aria-label="الإعدادات"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-[#08271E]/60 text-[#DFCFA9]"
+                >
+                  <Settings className="h-4.5 w-4.5" />
+                </button>
               </div>
-
-              <h1 className="absolute left-1/2 -translate-x-1/2 text-xl sm:text-2xl font-bold text-white whitespace-nowrap">
-                أذكاري
-              </h1>
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (!settings || !onUpdateSettings) return;
-                  onUpdateSettings({ ...settings, theme: settings.theme === 'dark' ? 'light' : 'dark' });
-                }}
-                aria-label="تبديل الوضع الليلي والنهاري"
-                className="w-9 h-9 flex items-center justify-center rounded-full border border-[#DFCFA9]/20 bg-[#08271E]/60 text-[#DFCFA9] cursor-pointer"
-              >
-                {settings?.theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-              </button>
-            </>
+            </div>
           ) : (
           <>
           <div className="flex items-center gap-2.5 min-w-0">
