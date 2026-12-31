@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   ArrowRight,
-  Bell,
   BookOpen,
   BookText,
   BookMarked,
@@ -49,7 +48,7 @@ const MOBILE_TABS: { id: AppRoute; label: string; icon: React.ComponentType<{ cl
   { id: 'more', label: 'المزيد', icon: MoreHorizontal },
   { id: 'adhkar', label: 'أذكار المسلم', icon: ScrollText },
   { id: 'mushaf', label: 'قرآن', icon: BookOpen },
-  { id: 'settings', label: 'رسائل أذكاري', icon: Bell },
+  { id: 'radio', label: 'إذاعة القرآن', icon: Radio },
   { id: 'home', label: 'أذكاري', icon: Home },
 ];
 
@@ -96,7 +95,7 @@ const DESKTOP_NAV: { group: string; items: { id: AppRoute; label: string; icon: 
   },
 ];
 
-const PRIMARY_TAB_IDS = new Set<AppRoute>(['home', 'mushaf', 'adhkar', 'tasbih', 'more']);
+const PRIMARY_TAB_IDS = new Set<AppRoute>(['home', 'mushaf', 'adhkar', 'radio', 'more']);
 
 export const AppShell: React.FC<Props> = ({
   route,
@@ -114,7 +113,7 @@ export const AppShell: React.FC<Props> = ({
 
   const isMobileTabActive = (id: AppRoute) => {
     if (id === 'more') return route === 'more';
-    if (id === 'settings') return route === 'settings';
+    if (id === 'radio') return route === 'radio';
     return route === id;
   };
 
