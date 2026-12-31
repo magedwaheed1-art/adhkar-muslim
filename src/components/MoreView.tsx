@@ -36,16 +36,15 @@ type MoreItem = {
   id: AppRoute;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-  badge?: 'جديد' | 'محدّث';
 };
 
 const GROUPS: { title: string; items: MoreItem[] }[] = [
   {
     title: 'الأذكار والأدعية',
     items: [
-      { id: 'duas', label: 'مكتبة الأدعية', icon: Library, badge: 'جديد' },
+      { id: 'duas', label: 'مكتبة الأدعية', icon: Library },
       { id: 'ruqyah', label: 'الرقية الشرعية', icon: ShieldCheck },
-      { id: 'tasbih', label: 'المسبحة الإلكترونية', icon: Flower2, badge: 'محدّث' },
+      { id: 'tasbih', label: 'المسبحة الإلكترونية', icon: Flower2 },
       { id: 'instantQa', label: 'بماذا تشعر؟', icon: HeartPulse },
       { id: 'adhkar', label: 'أذكار المسلم', icon: ScrollText },
       { id: 'adhkar', label: 'أذكاري', icon: HeartPulse },
@@ -58,24 +57,24 @@ const GROUPS: { title: string; items: MoreItem[] }[] = [
       { id: 'asma', label: 'أسماء الله الحسنى', icon: Sparkles },
       { id: 'mushaf', label: 'قرآن', icon: BookOpen },
       { id: 'hadith', label: 'الأربعون النووية', icon: BookMarked },
-      { id: 'hifz', label: 'حفظ', icon: EyeOff, badge: 'جديد' },
+      { id: 'hifz', label: 'حفظ', icon: EyeOff },
       { id: 'mushaf', label: 'ختمة', icon: BookText },
       { id: 'friday', label: 'سنن النبي ﷺ', icon: Sun },
-      { id: 'hadith', label: 'الأحاديث النبوية', icon: BadgeInfo, badge: 'جديد' },
-      { id: 'tajweed', label: 'تعلّم التجويد', icon: GraduationCap, badge: 'جديد' },
+      { id: 'hadith', label: 'الأحاديث النبوية', icon: BadgeInfo },
+      { id: 'tajweed', label: 'تعلّم التجويد', icon: GraduationCap },
     ],
   },
   {
     title: 'العبادات اليومية',
     items: [
-      { id: 'qibla', label: 'بوصلة القبلة', icon: Compass, badge: 'محدّث' },
+      { id: 'qibla', label: 'بوصلة القبلة', icon: Compass },
       { id: 'tracker', label: 'متعقب العادة', icon: CheckSquare },
       { id: 'friday', label: 'سنن الجمعة', icon: Clock },
-      { id: 'ramadan', label: 'رمضان', icon: Moon, badge: 'محدّث' },
-      { id: 'ramadan', label: 'سجل الصيام والقضاء', icon: CalendarDays, badge: 'جديد' },
+      { id: 'ramadan', label: 'رمضان', icon: Moon },
+      { id: 'ramadan', label: 'سجل الصيام والقضاء', icon: CalendarDays },
       { id: 'prayer', label: 'أقرب المساجد', icon: MapPin },
       { id: 'ramadan', label: 'أيام مهمة', icon: Trophy },
-      { id: 'settings', label: 'دليل', icon: CircleHelp, badge: 'جديد' },
+      { id: 'settings', label: 'دليل', icon: CircleHelp },
     ],
   },
 ];
@@ -135,11 +134,6 @@ export const MoreView: React.FC<Props> = ({ settings, onNavigate, onUpdateSettin
                   onClick={() => onNavigate(item.id)}
                   className="relative min-w-0 aspect-[1/1.02] rounded-2xl bg-[#102820] border border-[#1E4739] flex flex-col items-center justify-center gap-2 p-2 text-center shadow-sm hover:border-[#63C78B] active:scale-[0.98] transition-all cursor-pointer"
                 >
-                  {item.badge && (
-                    <span className="absolute top-1.5 right-1.5 rounded-full bg-[#B89348] px-1.5 py-0.5 text-[8px] sm:text-[9px] font-bold text-[#08271E]">
-                      {item.badge}
-                    </span>
-                  )}
                   <Icon className="w-5 h-5 sm:w-6 sm:h-6 text-[#63C78B] shrink-0" />
                   <span className="text-[10px] sm:text-xs font-bold text-[#F7F2E7] leading-tight line-clamp-2">
                     {item.label}
