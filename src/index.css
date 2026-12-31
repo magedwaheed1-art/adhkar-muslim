@@ -22,10 +22,19 @@
     direction: rtl;
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
+    background-color: #F7F2E7;
+    color: #1B2B25;
+  }
+
+  html.dark {
+    background-color: #091914;
+    color: #EDE5D2;
   }
 
   body {
     overflow-x: hidden;
+    background-color: inherit;
+    color: inherit;
   }
 
   .font-quran {

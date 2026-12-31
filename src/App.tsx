@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { SquarePen } from 'lucide-react';
 import { AccountView } from './components/AccountView';
 import { AdhanView } from './components/AdhanView';
@@ -17,6 +18,7 @@ import { HifzView } from './components/HifzView';
 import { HomeView } from './components/HomeView';
 import { InstantQAView } from './components/InstantQAView';
 import { IslamicQAView } from './components/IslamicQAView';
+import { LandingView } from './components/LandingView';
 import { MoreView } from './components/MoreView';
 import { MushafView } from './components/MushafView';
 import { PrayerTimesView } from './components/PrayerTimesView';
@@ -77,9 +79,10 @@ const islamicStories = islamicStoriesRaw as StoryItem[];
 const prophetsStories = prophetsStoriesRaw as StoryItem[];
 
 const ROUTE_TITLES: Record<AppRoute, string> = {
-  home: 'أذكار للمسلم',
+  landing: 'أذكار المسلم',
+  home: 'أذكار المسلم',
   mushaf: 'المصحف الشريف',
-  adhkar: 'الأذكار الكاملة',
+  adhkar: 'أذكار المسلم',
   duas: 'الأدعية الجاهزة',
   tasbih: 'السبحة الإلكترونية',
   more: 'المزيد',
@@ -108,17 +111,27 @@ const ROUTE_TITLES: Record<AppRoute, string> = {
   settings: 'الإعدادات والإشعارات',
 };
 
+function isInstalledOrNativeApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (Capacitor.isNativePlatform()) return true;
+  const standalone = window.matchMedia?.('(display-mode: standalone)').matches;
+  const isIOSStandalone =
+    (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return Boolean(standalone || isIOSStandalone);
+}
+
 function parseHashRoute(): AppRoute {
   const params = new URLSearchParams(window.location.search);
   const openParam = params.get('open') as AppRoute | null;
   if (openParam && openParam in ROUTE_TITLES) return openParam;
   const hash = window.location.hash.replace('#', '') as AppRoute;
-  return hash in ROUTE_TITLES ? hash : 'home';
+  if (hash in ROUTE_TITLES) return hash;
+  return isInstalledOrNativeApp() ? 'home' : 'landing';
 }
 
 function buildRouteUrl(targetRoute: AppRoute): string {
   const base = `${window.location.pathname}${window.location.search}`;
-  return targetRoute === 'home' ? base : `${base}#${targetRoute}`;
+  return targetRoute === 'home' || targetRoute === 'landing' ? base : `${base}#${targetRoute}`;
 }
 
 export default function App() {
@@ -190,14 +203,14 @@ function AppContent() {
     const existing = getNavHistoryState();
     if (!existing) {
       const initialRoute = parseHashRoute();
-      if (initialRoute === 'home') {
-        const homeState: AppHistoryState = {
+      if (initialRoute === 'home' || initialRoute === 'landing') {
+        const rootState: AppHistoryState = {
           __majedNav: true,
-          route: 'home',
+          route: initialRoute,
           depth: 0,
           adhkarCatId: null,
         };
-        window.history.replaceState(homeState, '', buildRouteUrl('home'));
+        window.history.replaceState(rootState, '', buildRouteUrl(initialRoute));
       } else {
         // Launched via deep-link / PWA shortcut: put Home at root (depth 0) and current route at depth 1
         const homeState: AppHistoryState = {
@@ -506,6 +519,20 @@ function AppContent() {
       return;
     }
 
+    // Entering Home from initial LandingView promotes Home to root (depth 0)
+    if (route === 'landing' && nextRoute === 'home' && currentDepth === 0) {
+      const homeState: AppHistoryState = {
+        __majedNav: true,
+        route: 'home',
+        depth: 0,
+        adhkarCatId: null,
+      };
+      window.history.replaceState(homeState, '', buildRouteUrl('home'));
+      setRoute('home');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      return;
+    }
+
     // Returning explicitly to Home rewinds to root Home (depth 0) so Android Back on Home exits the app
     if (nextRoute === 'home' && currentDepth > 0) {
       window.history.go(-currentDepth);
@@ -521,7 +548,11 @@ function AppContent() {
       adhkarCatId: nextRoute === 'adhkar' ? nextAdhkarCat : null,
       tafsirSurah: nextSurah,
     };
-    window.history.pushState(nextState, '', buildRouteUrl(nextRoute));
+    window.history.pushState(
+      nextState,
+      '',
+      nextRoute === 'landing' ? `${window.location.pathname}${window.location.search}#landing` : buildRouteUrl(nextRoute)
+    );
     setRoute(nextRoute);
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
@@ -552,7 +583,13 @@ function AppContent() {
     >
       <KeepScreenOnManager route={route} forceOn={settings.keepScreenOn} />
       <DhikrBubble enabled={settings.dhikrBubbleEnabled} />
-      {route === 'mushaf' ? (
+      {route === 'landing' ? (
+        <LandingView
+          settings={settings}
+          onNavigate={handleNavigate}
+          onUpdateSettings={handleUpdateSettings}
+        />
+      ) : route === 'mushaf' ? (
         <MushafView
           key={`mushaf-${syncVersion}`}
           page={lastPage}

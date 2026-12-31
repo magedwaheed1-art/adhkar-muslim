@@ -1,6 +1,13 @@
-export type ReciterId = 'yasser-salama' | 'minshawi_murattal';
+export type ReciterId =
+  | 'yasser-salama'
+  | 'minshawi_murattal'
+  | 'husary_murattal'
+  | 'husary_muallim'
+  | 'alafasy'
+  | 'maher_almuaiqly';
 
 export type AppRoute =
+  | 'landing'
   | 'home'
   | 'mushaf'
   | 'adhkar'
