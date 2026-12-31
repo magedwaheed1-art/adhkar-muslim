@@ -1,13 +1,27 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Bird,
+  BookOpen,
+  BookOpenCheck,
   Check,
+  ChevronLeft,
+  Crown,
   Heart,
   Minus,
   Plus,
+  ScrollText,
   Search,
   Share2,
+  Shield,
+  Sparkles,
+  Users,
 } from 'lucide-react';
+import {
+  ISLAMIC_STORY_SECTIONS,
+  IslamicStorySection,
+  IslamicStorySectionId,
+} from '../data/islamicStoriesLibrary';
 import { getNavHistoryState, pushSubViewHistory } from '../lib/navHistory';
 import { shareIslamicText } from '../lib/share';
 import { readStorage, STORAGE_KEYS, toArabicDigits, writeStorage } from '../lib/storage';
@@ -24,12 +38,25 @@ const MIN_FONT = 18;
 const MAX_FONT = 36;
 const DEFAULT_FONT = 22;
 
+const SECTION_ICONS: Record<IslamicStorySectionId, React.ComponentType<{ className?: string }>> = {
+  prophets: Sparkles,
+  companions: Shield,
+  female_companions: Heart,
+  quran_stories: BookOpenCheck,
+  quran_animals: Bird,
+  prophets_wives: Users,
+  caliphs_leaders: Crown,
+  wisdom_lessons: ScrollText,
+};
+
 export const StoriesView: React.FC<Props> = ({
   title,
   subtitle,
   stories,
   favStorageKey,
 }) => {
+  const isHubMode = favStorageKey === STORAGE_KEYS.storyFavs;
+  const [selectedSectionId, setSelectedSectionId] = useState<IslamicStorySectionId | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState<'all' | 'favs'>('all');
   const [query, setQuery] = useState('');
@@ -43,14 +70,61 @@ export const StoriesView: React.FC<Props> = ({
   useEffect(() => {
     const onPopState = () => {
       const state = getNavHistoryState();
-      if (state?.subView !== 'story-detail' && pushedStoryRef.current) {
+      if (state?.subView === 'story-section' && selectedId) {
+        setSelectedId(null);
+      } else if (state?.subView !== 'story-detail' && state?.subView !== 'story-section' && pushedStoryRef.current) {
         pushedStoryRef.current = false;
         setSelectedId(null);
+        setSelectedSectionId(null);
       }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [selectedId]);
+
+  const allAvailableStories = useMemo(() => {
+    if (!isHubMode) return stories;
+    const seen = new Set<string>();
+    const combined: StoryItem[] = [];
+    for (const sec of ISLAMIC_STORY_SECTIONS) {
+      for (const s of sec.stories) {
+        if (!seen.has(s.id)) {
+          seen.add(s.id);
+          combined.push(s);
+        }
+      }
+    }
+    return combined;
+  }, [isHubMode, stories]);
+
+  const activeSection: IslamicStorySection | null = useMemo(
+    () =>
+      isHubMode && selectedSectionId
+        ? ISLAMIC_STORY_SECTIONS.find((sec) => sec.id === selectedSectionId) || null
+        : null,
+    [isHubMode, selectedSectionId]
+  );
+
+  const openSection = (sectionId: IslamicStorySectionId) => {
+    if (!pushedStoryRef.current) {
+      pushSubViewHistory('story-section', 'islamicStories');
+      pushedStoryRef.current = true;
+    }
+    setSelectedSectionId(sectionId);
+    setTab('all');
+    setQuery('');
+  };
+
+  const closeSection = () => {
+    if (pushedStoryRef.current) {
+      pushedStoryRef.current = false;
+      window.history.back();
+    } else {
+      setSelectedSectionId(null);
+    }
+    setTab('all');
+    setQuery('');
+  };
 
   const openStory = (id: string) => {
     if (!pushedStoryRef.current) {
@@ -61,7 +135,7 @@ export const StoriesView: React.FC<Props> = ({
   };
 
   const closeStory = () => {
-    if (pushedStoryRef.current) {
+    if (pushedStoryRef.current && !activeSection) {
       pushedStoryRef.current = false;
       window.history.back();
     } else {
@@ -70,8 +144,8 @@ export const StoriesView: React.FC<Props> = ({
   };
 
   const selectedStory = useMemo(
-    () => stories.find((s) => s.id === selectedId) || null,
-    [stories, selectedId]
+    () => allAvailableStories.find((s) => s.id === selectedId) || null,
+    [allAvailableStories, selectedId]
   );
 
   const toggleFav = (id: string) => {
@@ -99,14 +173,20 @@ export const StoriesView: React.FC<Props> = ({
     }
   };
 
+  const activeStoriesPool = useMemo(() => {
+    if (!isHubMode) return stories;
+    if (activeSection) return activeSection.stories;
+    return allAvailableStories;
+  }, [isHubMode, stories, activeSection, allAvailableStories]);
+
   const filtered = useMemo(() => {
     const q = query.trim();
-    return stories.filter((s) => {
+    return activeStoriesPool.filter((s) => {
       if (tab === 'favs' && !favs.includes(s.id)) return false;
       if (!q) return true;
       return s.title.includes(q) || s.category.includes(q) || s.body.includes(q);
     });
-  }, [stories, tab, favs, query]);
+  }, [activeStoriesPool, tab, favs, query]);
 
   if (selectedStory) {
     const isFav = favs.includes(selectedStory.id);
@@ -251,11 +331,36 @@ export const StoriesView: React.FC<Props> = ({
     );
   }
 
+  const showSectionsGrid = isHubMode && !activeSection && tab === 'all' && !query.trim();
+  const headerTitle = activeSection ? activeSection.title : isHubMode ? 'القصص الإسلامية' : title;
+  const headerSubtitle = activeSection
+    ? activeSection.subtitle
+    : isHubMode
+    ? 'مكتبة شاملة من القصص الإسلامية الصحيحة — اختر القسم أو ابحث في جميع القصص'
+    : subtitle;
+
   return (
     <div className="space-y-4">
-      <div className="p-4 rounded-2xl bg-[#0E3B2E] text-[#F7F2E7] space-y-1">
-        <h2 className="font-quran text-2xl font-bold text-[#FFFCF5]">{title}</h2>
-        <p className="text-xs text-[#DFCFA9]">{subtitle}</p>
+      <div className="p-4 rounded-2xl bg-[#0E3B2E] border border-[#B89348]/45 text-[#F7F2E7] flex items-center justify-between gap-3 shadow-sm">
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-2">
+            {activeSection && (
+              <button
+                type="button"
+                onClick={closeSection}
+                aria-label="العودة لأقسام القصص الإسلامية"
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-[#DFCFA9] cursor-pointer shrink-0"
+              >
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+            <h2 className="font-quran text-2xl font-bold text-[#FFFCF5] truncate">{headerTitle}</h2>
+          </div>
+          <p className="text-xs text-[#DFCFA9]">{headerSubtitle}</p>
+        </div>
+        <span className="hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#B89348]/40 bg-[#B89348]/18 text-[#DFCFA9]">
+          <BookOpen className="w-5 h-5" />
+        </span>
       </div>
 
       {/* Filter Tabs + Search */}
@@ -268,7 +373,7 @@ export const StoriesView: React.FC<Props> = ({
               tab === 'all' ? 'bg-[#0E3B2E] text-[#F7F2E7]' : 'text-[#5C6B63] dark:text-[#A6B8AF]'
             }`}
           >
-            الكل ({toArabicDigits(stories.length)})
+            الكل ({toArabicDigits(activeStoriesPool.length)})
           </button>
           <button
             type="button"
@@ -293,8 +398,38 @@ export const StoriesView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Story Cards Grid */}
-      {filtered.length === 0 ? (
+      {showSectionsGrid ? (
+        /* Organized 8 Sub-Sections Grid inside القصص الإسلامية */
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {ISLAMIC_STORY_SECTIONS.map((sec) => {
+            const Icon = SECTION_ICONS[sec.id];
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => openSection(sec.id)}
+                className="group relative rounded-2xl bg-[#0E3B2E] dark:bg-[#102820] border border-[#B89348]/45 hover:border-[#E5C158] p-4 flex flex-col justify-between gap-3 text-right shadow-sm active:scale-[0.98] transition-all cursor-pointer min-h-[126px]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#B89348]/40 bg-[#B89348]/18 text-[#DFCFA9] group-hover:scale-105 transition-transform">
+                    <Icon className="w-5 h-5" />
+                  </span>
+                  <ChevronLeft className="w-4 h-4 text-[#DFCFA9]/70" />
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-extrabold text-[#F7F2E7] leading-snug">
+                    {sec.title}
+                  </h3>
+                  <p className="mt-1 text-[11px] font-semibold text-[#DFCFA9]/85 tabular-nums">
+                    {toArabicDigits(sec.stories.length)} قصص موثقة
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="p-10 rounded-2xl bg-[#FFFCF5] dark:bg-[#102820] border border-[#E5DCC6] dark:border-[#1E4739] text-center text-sm text-[#5C6B63] dark:text-[#8DA399]">
           {tab === 'favs'
             ? 'لا توجد قصص محفوظة في المفضلة بعد. افتح أي قصة واضغط على القلب لحفظها.'

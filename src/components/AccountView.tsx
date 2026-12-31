@@ -1,832 +1,639 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  BookOpen,
   Bookmark,
+  BookOpen,
   Check,
   CheckCircle2,
-  Cloud,
-  CloudOff,
+  ClipboardCopy,
+  Download,
   Edit3,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Loader2,
-  LogIn,
-  LogOut,
-  Mail,
-  RefreshCw,
+  FileJson,
+  HardDrive,
+  RotateCcw,
   ShieldCheck,
-  Smartphone,
   Sparkles,
-  Trash2,
-  UserCheck,
-  UserPlus,
+  Upload,
+  UserCircle2,
   X,
 } from 'lucide-react';
-import { RequiresReauthError, useAuthSync } from '../lib/authContext';
-import { toArabicDigits } from '../lib/storage';
+import {
+  getInitialTasbihState,
+  notifyStorageChanged,
+  readStorage,
+  STORAGE_KEYS,
+  toArabicDigits,
+} from '../lib/storage';
+import { Bookmark as BookmarkItem, AyahBookmark, TasbihState } from '../types';
 
-type AuthMode = 'signin' | 'signup' | 'reset';
+const LOCAL_PROFILE_NAME_KEY = 'majed_local_profile_name_v1';
+const LAST_BACKUP_AT_KEY = 'majed_last_local_backup_at_v1';
+const BACKUP_CODE_PREFIX = 'ADHKAR-BKP:';
+const BACKUP_VERSION = 1;
 
-function formatSyncTimeArabic(iso: string | null): string {
-  if (!iso) return 'لم تتم بعد';
+const BACKUP_DATA_KEYS: { id: string; storageKey: string }[] = [
+  { id: 'localName', storageKey: LOCAL_PROFILE_NAME_KEY },
+  { id: 'lastPage', storageKey: STORAGE_KEYS.lastPage },
+  { id: 'bookmarks', storageKey: STORAGE_KEYS.bookmarks },
+  { id: 'ayahBookmarks', storageKey: STORAGE_KEYS.ayahBookmarks },
+  { id: 'ayahNotes', storageKey: STORAGE_KEYS.ayahNotes },
+  { id: 'ayahHighlights', storageKey: STORAGE_KEYS.ayahHighlights },
+  { id: 'tasbih', storageKey: STORAGE_KEYS.tasbih },
+  { id: 'adhkarProgress', storageKey: STORAGE_KEYS.adhkarProgress },
+  { id: 'adhkarFavs', storageKey: STORAGE_KEYS.adhkarFavs },
+  { id: 'tracker', storageKey: STORAGE_KEYS.tracker },
+  { id: 'hifzPages', storageKey: STORAGE_KEYS.hifzPages },
+  { id: 'prayerAlerts', storageKey: 'majed_per_prayer_alerts_v1' },
+  { id: 'muezzin', storageKey: 'majed_prayer_muezzin_v1' },
+];
+
+interface LocalBackupPayload {
+  app: 'adhkar-muslim';
+  version: number;
+  exportedAt: string;
+  data: Record<string, string>;
+}
+
+interface LocalSummaryStats {
+  lastPage: number;
+  bookmarksCount: number;
+  tasbihTotal: number;
+  adhkarCompletedCount: number;
+}
+
+function readLocalProfileName(): string {
   try {
-    const d = new Date(iso);
-    return d.toLocaleString('ar-EG', {
+    return (window.localStorage.getItem(LOCAL_PROFILE_NAME_KEY) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+function saveLocalProfileName(name: string): void {
+  try {
+    const clean = name.trim();
+    if (clean) {
+      window.localStorage.setItem(LOCAL_PROFILE_NAME_KEY, clean);
+    } else {
+      window.localStorage.removeItem(LOCAL_PROFILE_NAME_KEY);
+    }
+    notifyStorageChanged(LOCAL_PROFILE_NAME_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readLastBackupAt(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_BACKUP_AT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function formatArabicDateTime(iso: string | null): string {
+  if (!iso) return 'لم تُحفظ نسخة بعد';
+  try {
+    return new Date(iso).toLocaleString('ar-EG', {
       hour: '2-digit',
       minute: '2-digit',
       day: 'numeric',
       month: 'short',
+      year: 'numeric',
     });
   } catch {
     return 'الآن';
   }
 }
 
-function GoogleIcon() {
-  return (
-    <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-      />
-    </svg>
+function collectLocalSummary(): LocalSummaryStats {
+  const lastPageRaw = readStorage<number>(STORAGE_KEYS.lastPage, 1);
+  const lastPage =
+    typeof lastPageRaw === 'number' && Number.isFinite(lastPageRaw)
+      ? Math.min(604, Math.max(1, Math.round(lastPageRaw)))
+      : 1;
+
+  const pageBookmarks = readStorage<BookmarkItem[]>(STORAGE_KEYS.bookmarks, []);
+  const ayahBookmarks = readStorage<AyahBookmark[]>(STORAGE_KEYS.ayahBookmarks, []);
+  const bookmarksCount =
+    (Array.isArray(pageBookmarks) ? pageBookmarks.length : 0) +
+    (Array.isArray(ayahBookmarks) ? ayahBookmarks.length : 0);
+
+  const tasbih: TasbihState = getInitialTasbihState();
+  const tasbihTotal = Number.isFinite(tasbih.totalLifetime) ? Math.max(0, tasbih.totalLifetime) : 0;
+
+  const adhkarProgress = readStorage<{ date?: string; counts?: Record<string, number> } | null>(
+    STORAGE_KEYS.adhkarProgress,
+    null
   );
+  const counts = adhkarProgress?.counts ?? {};
+  const adhkarCompletedCount = Object.values(counts).filter((v) => typeof v === 'number' && v > 0).length;
+
+  return { lastPage, bookmarksCount, tasbihTotal, adhkarCompletedCount };
+}
+
+function buildBackupPayload(): LocalBackupPayload {
+  const data: Record<string, string> = {};
+  for (const { id, storageKey } of BACKUP_DATA_KEYS) {
+    try {
+      const value = window.localStorage.getItem(storageKey);
+      if (value !== null) {
+        data[id] = value;
+      }
+    } catch {
+      // skip unreadable key
+    }
+  }
+  return {
+    app: 'adhkar-muslim',
+    version: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    data,
+  };
+}
+
+function encodeBackupCode(json: string): string {
+  const bytes = new TextEncoder().encode(json);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return `${BACKUP_CODE_PREFIX}${btoa(binary)}`;
+}
+
+function decodeBackupInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith(BACKUP_CODE_PREFIX)) {
+    const base64 = trimmed.slice(BACKUP_CODE_PREFIX.length).trim();
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new TextDecoder().decode(bytes);
+  }
+  return trimmed;
+}
+
+function parseBackupPayload(rawText: string): LocalBackupPayload {
+  const jsonText = decodeBackupInput(rawText);
+  const parsed = JSON.parse(jsonText) as Partial<LocalBackupPayload>;
+  if (!parsed || typeof parsed !== 'object' || !parsed.data || typeof parsed.data !== 'object') {
+    throw new Error('ملف أو كود النسخة الاحتياطية غير صالح.');
+  }
+  return {
+    app: 'adhkar-muslim',
+    version: typeof parsed.version === 'number' ? parsed.version : 1,
+    exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
+    data: parsed.data as Record<string, string>,
+  };
 }
 
 export const AccountView: React.FC = () => {
-  const {
-    authReady,
-    user,
-    profile,
-    syncStatus,
-    lastSyncedAt,
-    lastSyncedDevice,
-    lastSyncError,
-    cloudSummary,
-    signUpEmail,
-    signInEmail,
-    signInGoogle,
-    sendPasswordReset,
-    resendVerification,
-    refreshUserSession,
-    updateDisplayName,
-    syncNow,
-    signOutUser,
-    deleteAccount,
-  } = useAuthSync();
-
-  const [mode, setMode] = useState<AuthMode>('signin');
-  const [nameInput, setNameInput] = useState('');
-  const [emailInput, setEmailInput] = useState('');
-  const [passwordInput, setPasswordInput] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [googleBusy, setGoogleBusy] = useState(false);
-  const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
-
-  // Signed-in name edit state
+  const [profileName, setProfileName] = useState<string>(() => readLocalProfileName());
   const [editingName, setEditingName] = useState(false);
-  const [editNameValue, setEditNameValue] = useState('');
-  const [savingName, setSavingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState<string>(() => readLocalProfileName());
 
-  // Delete confirmation modal & re-auth state
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [needsReauthPassword, setNeedsReauthPassword] = useState(false);
-  const [reauthPassword, setReauthPassword] = useState('');
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => readLastBackupAt());
+  const [refreshTick, setRefreshTick] = useState(0);
 
-  const isGoogleUser = useMemo(
-    () => Boolean(user?.providerData.some((p) => p.providerId === 'google.com')),
-    [user]
-  );
+  const [activePanel, setActivePanel] = useState<'none' | 'backup' | 'restore'>('none');
+  const [generatedCode, setGeneratedCode] = useState('');
+  const [copiedCode, setCopiedCode] = useState(false);
 
-  const displayName =
-    profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'مستخدم أذكار للمسلم';
+  const [restoreText, setRestoreText] = useState('');
+  const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
 
-  const switchMode = (next: AuthMode) => {
-    setMode(next);
-    setFeedbackError(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const stats = useMemo(() => {
+    void refreshTick;
+    return collectLocalSummary();
+  }, [refreshTick]);
+
+  const clearFeedback = () => {
     setFeedbackSuccess(null);
-  };
-
-  const handleSubmitAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
     setFeedbackError(null);
-    setFeedbackSuccess(null);
-
-    const email = emailInput.trim();
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setFeedbackError('يرجى إدخال بريد إلكتروني صحيح.');
-      return;
-    }
-
-    if (mode === 'reset') {
-      setBusy(true);
-      try {
-        await sendPasswordReset(email);
-        setFeedbackSuccess(
-          'تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني. تفقد صندوق الوارد أو الرسائل غير المرغوب فيها.'
-        );
-      } catch (err) {
-        setFeedbackError(err instanceof Error ? err.message : 'تعذر إرسال رابط الاستعادة.');
-      } finally {
-        setBusy(false);
-      }
-      return;
-    }
-
-    if (passwordInput.length < 6) {
-      setFeedbackError('يجب أن تتكون كلمة المرور من ٦ أحرف على الأقل.');
-      return;
-    }
-
-    setBusy(true);
-    try {
-      if (mode === 'signup') {
-        await signUpEmail(nameInput, email, passwordInput);
-        setFeedbackSuccess('تم إنشاء حسابك وبدأت مزامنة بياناتك تلقائيًا.');
-      } else {
-        await signInEmail(email, passwordInput);
-      }
-      setPasswordInput('');
-    } catch (err) {
-      setFeedbackError(err instanceof Error ? err.message : 'تعذر إتمام العملية.');
-    } finally {
-      setBusy(false);
-    }
   };
 
-  const handleGoogleSignIn = async () => {
-    setFeedbackError(null);
-    setFeedbackSuccess(null);
-    setGoogleBusy(true);
-    try {
-      await signInGoogle();
-    } catch (err) {
-      setFeedbackError(err instanceof Error ? err.message : 'تعذر تسجيل الدخول عبر Google.');
-    } finally {
-      setGoogleBusy(false);
-    }
-  };
-
-  const handleSaveName = async () => {
-    if (!editNameValue.trim()) return;
-    setSavingName(true);
-    setFeedbackError(null);
-    try {
-      await updateDisplayName(editNameValue);
-      setEditingName(false);
-      setFeedbackSuccess('تم تحديث الاسم بنجاح.');
-    } catch (err) {
-      setFeedbackError(err instanceof Error ? err.message : 'تعذر تحديث الاسم.');
-    } finally {
-      setSavingName(false);
-    }
-  };
-
-  const handleConfirmDelete = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setDeleteError(null);
-    if (needsReauthPassword && !reauthPassword) {
-      setDeleteError('يرجى إدخال كلمة المرور لتأكيد حذف الحساب.');
-      return;
-    }
-    setDeleting(true);
-    try {
-      await deleteAccount(needsReauthPassword ? reauthPassword : undefined);
-      setDeleteDialogOpen(false);
-      setNeedsReauthPassword(false);
-      setReauthPassword('');
-    } catch (err) {
-      if (err instanceof RequiresReauthError && err.providerType === 'password') {
-        setNeedsReauthPassword(true);
-        setDeleteError('يرجى إدخال كلمة المرور الحالية لتأكيد هويتك قبل حذف الحساب.');
-      } else {
-        setDeleteError(err instanceof Error ? err.message : 'تعذر حذف الحساب حاليًا.');
-      }
-    } finally {
-      setDeleting(false);
-    }
-  };
-
-  if (!authReady) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 gap-3 text-[#5C6B63] dark:text-[#8DA399]">
-        <Loader2 className="w-7 h-7 animate-spin text-[#0E3B2E] dark:text-[#DFCFA9]" />
-        <p className="text-sm font-medium">جاري التحقق من حالة الحساب...</p>
-      </div>
+  const handleSaveName = () => {
+    clearFeedback();
+    saveLocalProfileName(nameDraft);
+    const cleaned = nameDraft.trim();
+    setProfileName(cleaned);
+    setEditingName(false);
+    setFeedbackSuccess(
+      cleaned ? `تم حفظ الاسم «${cleaned}» محلياً بنجاح.` : 'تم إزالة الاسم المخصص.'
     );
-  }
+  };
 
-  // =========================================================================
-  // SIGNED-IN VIEW
-  // =========================================================================
-  if (user) {
-    const syncBadge = (() => {
-      switch (syncStatus) {
-        case 'syncing':
-          return {
-            label: 'جاري المزامنة...',
-            icon: <Loader2 className="w-3.5 h-3.5 animate-spin" />,
-            cls: 'bg-[#B89348]/20 text-[#93702C] dark:text-[#DFCFA9] border-[#B89348]/40',
-          };
-        case 'synced':
-          return {
-            label: 'متصل ومزامن سحابيًا',
-            icon: <CheckCircle2 className="w-3.5 h-3.5" />,
-            cls: 'bg-emerald-600/12 text-emerald-800 dark:text-emerald-300 border-emerald-600/25',
-          };
-        case 'offline':
-          return {
-            label: 'غير متصل — الحفظ محلي',
-            icon: <CloudOff className="w-3.5 h-3.5" />,
-            cls: 'bg-amber-600/12 text-amber-800 dark:text-amber-300 border-amber-600/25',
-          };
-        case 'error':
-          return {
-            label: 'تعذرت المزامنة',
-            icon: <AlertTriangle className="w-3.5 h-3.5" />,
-            cls: 'bg-red-600/12 text-red-700 dark:text-red-300 border-red-600/25',
-          };
-        default:
-          return {
-            label: 'جاهز للمزامنة',
-            icon: <Cloud className="w-3.5 h-3.5" />,
-            cls: 'bg-[#0E3B2E]/10 text-[#0E3B2E] dark:text-[#DFCFA9] border-[#0E3B2E]/20',
-          };
+  const markBackupTimestamp = () => {
+    const iso = new Date().toISOString();
+    try {
+      window.localStorage.setItem(LAST_BACKUP_AT_KEY, iso);
+    } catch {
+      // ignore storage errors
+    }
+    setLastBackupAt(iso);
+  };
+
+  const openBackupPanel = () => {
+    clearFeedback();
+    const payload = buildBackupPayload();
+    const json = JSON.stringify(payload);
+    setGeneratedCode(encodeBackupCode(json));
+    setCopiedCode(false);
+    setActivePanel((prev) => (prev === 'backup' ? 'none' : 'backup'));
+  };
+
+  const handleDownloadJson = () => {
+    clearFeedback();
+    try {
+      const payload = buildBackupPayload();
+      const json = JSON.stringify(payload, null, 2);
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `adhkar-backup-${dateStamp}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      markBackupTimestamp();
+      setFeedbackSuccess('تم تجهيز وتنزيل ملف النسخة الاحتياطية (JSON) بنجاح.');
+    } catch {
+      setFeedbackError('تعذر تنزيل الملف على هذا الجهاز. يمكنك نسخ الكود الاحتياطي بدلاً منه.');
+    }
+  };
+
+  const handleCopyBackupCode = async () => {
+    clearFeedback();
+    const code = generatedCode || encodeBackupCode(JSON.stringify(buildBackupPayload()));
+    setGeneratedCode(code);
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(code);
+      } else {
+        const temp = document.createElement('textarea');
+        temp.value = code;
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.focus();
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
       }
-    })();
+      setCopiedCode(true);
+      markBackupTimestamp();
+      setFeedbackSuccess('تم نسخ الكود الاحتياطي. احتفظ به في الملاحظات أو رسالة خاصة.');
+      window.setTimeout(() => setCopiedCode(false), 2600);
+    } catch {
+      setFeedbackError('تعذر النسخ التلقائي. يمكنك تحديد الكود أدناه ونسخه يدوياً.');
+    }
+  };
 
-    return (
-      <div className="space-y-5">
-        {/* Profile Header Card */}
-        <section className="rounded-3xl bg-[#0E3B2E] text-[#F7F2E7] border border-[#B89348]/40 p-5 shadow-sm space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3.5 min-w-0">
-              {user.photoURL ? (
-                <img
-                  src={user.photoURL}
-                  alt={displayName}
-                  referrerPolicy="no-referrer"
-                  className="w-14 h-14 rounded-2xl object-cover ring-2 ring-[#DFCFA9]/50 shrink-0"
-                />
-              ) : (
-                <div className="w-14 h-14 rounded-2xl bg-[#B89348]/25 border border-[#DFCFA9]/40 flex items-center justify-center text-xl font-bold text-[#FFFCF5] shrink-0">
-                  {displayName.trim().slice(0, 1) || 'م'}
-                </div>
-              )}
+  const applyBackupPayload = (payload: LocalBackupPayload) => {
+    let restoredCount = 0;
+    for (const { id, storageKey } of BACKUP_DATA_KEYS) {
+      if (Object.prototype.hasOwnProperty.call(payload.data, id)) {
+        const val = payload.data[id];
+        if (typeof val === 'string') {
+          window.localStorage.setItem(storageKey, val);
+          notifyStorageChanged(storageKey);
+          restoredCount++;
+        }
+      }
+    }
+    if (restoredCount === 0) {
+      throw new Error('لم يتم العثور على بيانات صالحة داخل هذه النسخة الاحتياطية.');
+    }
 
-              <div className="min-w-0">
-                {!editingName ? (
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-lg font-bold text-[#FFFCF5] truncate">{displayName}</h2>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditNameValue(displayName);
-                        setEditingName(true);
-                        setFeedbackError(null);
-                      }}
-                      aria-label="تعديل الاسم"
-                      className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-[#DFCFA9] cursor-pointer shrink-0"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <input
-                      type="text"
-                      value={editNameValue}
-                      onChange={(e) => setEditNameValue(e.target.value)}
-                      maxLength={80}
-                      placeholder="الاسم"
-                      className="px-2.5 h-9 rounded-xl bg-[#08271E] border border-[#DFCFA9]/40 text-sm text-[#FFFCF5] outline-none w-44"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleSaveName}
-                      disabled={savingName}
-                      aria-label="حفظ الاسم"
-                      className="w-9 h-9 rounded-xl bg-[#B89348] text-[#08271E] flex items-center justify-center font-bold cursor-pointer disabled:opacity-60"
-                    >
-                      {savingName ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingName(false)}
-                      aria-label="إلغاء"
-                      className="w-9 h-9 rounded-xl bg-white/10 text-[#FFFCF5] flex items-center justify-center cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                )}
+    const updatedName = readLocalProfileName();
+    setProfileName(updatedName);
+    setNameDraft(updatedName);
+    setRefreshTick((t) => t + 1);
+    setRestoreText('');
+    setActivePanel('none');
+    setFeedbackSuccess('تمت استعادة كافة بياناتك وتقدمك السابق بنجاح.');
+  };
 
-                <p className="text-xs text-[#DFCFA9]/90 truncate mt-0.5 dir-ltr text-right">
-                  {user.email}
-                </p>
+  const handleRestoreFromCode = () => {
+    clearFeedback();
+    if (!restoreText.trim()) {
+      setFeedbackError('يرجى لصق الكود الاحتياطي أو رفع ملف النسخة الاحتياطية أولاً.');
+      return;
+    }
+    try {
+      const payload = parseBackupPayload(restoreText);
+      applyBackupPayload(payload);
+    } catch (err) {
+      setFeedbackError(
+        err instanceof Error ? err.message : 'تعذر قراءة الكود. تأكد من لصقه كاملاً دون نقص.'
+      );
+    }
+  };
 
-                <div className="flex flex-wrap items-center gap-2 mt-2">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 text-[11px] font-semibold text-[#DFCFA9]">
-                    <UserCheck className="w-3.5 h-3.5" />
-                    <span>{isGoogleUser ? 'حساب Google' : 'بريد إلكتروني وكلمة مرور'}</span>
-                  </span>
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    clearFeedback();
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
 
-                  {user.emailVerified ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-400/15 text-[11px] font-semibold text-emerald-200">
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>بريد موثّق</span>
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setFeedbackError(null);
-                        setFeedbackSuccess(null);
-                        try {
-                          await resendVerification();
-                          setFeedbackSuccess('تم إرسال رسالة توثيق البريد إلى بريدك الإلكتروني.');
-                        } catch (err) {
-                          setFeedbackError(err instanceof Error ? err.message : 'تعذر إرسال التوثيق.');
-                        }
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#B89348]/25 hover:bg-[#B89348]/35 text-[11px] font-bold text-[#FFFCF5] cursor-pointer"
-                    >
-                      <Mail className="w-3.5 h-3.5" />
-                      <span>توثيق البريد الإلكتروني</span>
-                    </button>
-                  )}
-                </div>
-              </div>
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const content = String(reader.result || '');
+        const payload = parseBackupPayload(content);
+        applyBackupPayload(payload);
+      } catch (err) {
+        setFeedbackError(
+          err instanceof Error ? err.message : 'ملف النسخة الاحتياطية تالف أو غير متوافق.'
+        );
+      }
+    };
+    reader.onerror = () => {
+      setFeedbackError('تعذر قراءة الملف المختار. حاول مرة أخرى.');
+    };
+    reader.readAsText(file, 'utf-8');
+  };
+
+  const displayName = profileName || 'ضيف كريم';
+
+  return (
+    <div className="space-y-4">
+      {/* Top Profile Hero Card (Dark Green & Gold) */}
+      <section className="rounded-[26px] border border-[#B89348]/45 bg-gradient-to-br from-[#0E3B2E] via-[#0B2E24] to-[#081F18] p-5 text-[#FFFCF5] shadow-[0_14px_38px_rgba(0,0,0,0.28)]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#B89348]/50 bg-[#B89348]/15 text-[#DFCFA9]">
+              <UserCircle2 className="h-6 w-6" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-[#DFCFA9]/85">أهلاً بك</p>
+              <h2 className="truncate text-lg font-extrabold text-[#FFFCF5] sm:text-xl">
+                {displayName}
+              </h2>
+              <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[#C6EAD9]">
+                <HardDrive className="h-3.5 w-3.5 shrink-0 text-[#DFCFA9]" />
+                <span>حفظ واستعادة محلياً · يعمل بدون إنترنت</span>
+              </p>
             </div>
           </div>
-
-          {!user.emailVerified && (
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10 text-[11px] text-[#DFCFA9]/90">
-              <span>المزامنة تعمل مباشرةً ويمكنك تأكيد ملكية بريدك في أي وقت.</span>
-              <button
-                type="button"
-                onClick={() => void refreshUserSession()}
-                className="shrink-0 underline font-semibold text-[#FFFCF5] cursor-pointer"
-              >
-                تحديث الحالة
-              </button>
-            </div>
-          )}
-        </section>
-
-        {feedbackError && (
-          <div className="p-3.5 rounded-2xl bg-red-600/10 border border-red-600/25 text-xs font-semibold text-red-700 dark:text-red-300">
-            {feedbackError}
-          </div>
-        )}
-        {feedbackSuccess && (
-          <div className="p-3.5 rounded-2xl bg-emerald-600/10 border border-emerald-600/25 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-            {feedbackSuccess}
-          </div>
-        )}
-
-        {/* Cloud Sync Controls Card */}
-        <section className="rounded-2xl bg-[#FFFCF5] dark:bg-[#102820] border border-[#E5DCC6] dark:border-[#1E4739] p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-[#0E3B2E]/10 dark:bg-[#B89348]/20 flex items-center justify-center text-[#0E3B2E] dark:text-[#DFCFA9]">
-                <Cloud className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-[#0E3B2E] dark:text-[#F7F2E7]">
-                  المزامنة السحابية التلقائية
-                </h3>
-                <p className="text-[11px] text-[#5C6B63] dark:text-[#8DA399]">
-                  تُحفظ بياناتك وتُسترجع تلقائيًا على أي هاتف أو بعد التحديث
-                </p>
-              </div>
-            </div>
-
-            <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold ${syncBadge.cls}`}>
-              {syncBadge.icon}
-              <span>{syncBadge.label}</span>
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-            <div className="p-3 rounded-xl bg-[#F7F2E7] dark:bg-[#091914] border border-[#E5DCC6]/70 dark:border-[#1E4739]">
-              <div className="text-[#5C6B63] dark:text-[#8DA399]">آخر مزامنة</div>
-              <div className="font-bold text-[#0E3B2E] dark:text-[#F7F2E7] mt-0.5 tabular-nums">
-                {formatSyncTimeArabic(lastSyncedAt)}
-              </div>
-            </div>
-            <div className="p-3 rounded-xl bg-[#F7F2E7] dark:bg-[#091914] border border-[#E5DCC6]/70 dark:border-[#1E4739]">
-              <div className="text-[#5C6B63] dark:text-[#8DA399]">الجهاز المتصل</div>
-              <div className="font-bold text-[#0E3B2E] dark:text-[#F7F2E7] mt-0.5 flex items-center gap-1.5 truncate">
-                <Smartphone className="w-3.5 h-3.5 text-[#93702C] dark:text-[#DFCFA9] shrink-0" />
-                <span className="truncate">{lastSyncedDevice || 'هذا الجهاز'}</span>
-              </div>
-            </div>
-          </div>
-
-          {lastSyncError && (
-            <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
-              {lastSyncError}
-            </p>
-          )}
 
           <button
             type="button"
-            onClick={() => void syncNow()}
-            disabled={syncStatus === 'syncing'}
-            className="w-full min-h-[44px] rounded-xl bg-[#0E3B2E] hover:bg-[#134A3A] text-[#FFFCF5] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-60"
+            onClick={() => {
+              clearFeedback();
+              setNameDraft(profileName);
+              setEditingName((prev) => !prev);
+            }}
+            aria-label="تعديل الاسم أو اللقب"
+            className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-xl border border-[#B89348]/45 bg-white/5 px-2.5 text-[11px] font-bold text-[#DFCFA9] transition hover:bg-white/10 cursor-pointer"
           >
-            <RefreshCw className={`w-4 h-4 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
-            <span>{syncStatus === 'syncing' ? 'جاري المزامنة...' : 'مزامنة البيانات الآن'}</span>
+            {editingName ? <X className="h-3.5 w-3.5" /> : <Edit3 className="h-3.5 w-3.5" />}
+            <span>{editingName ? 'إلغاء' : 'الاسم'}</span>
           </button>
-        </section>
+        </div>
 
-        {/* Synced Progress Overview */}
-        <section className="rounded-2xl bg-[#FFFCF5] dark:bg-[#102820] border border-[#E5DCC6] dark:border-[#1E4739] p-4 sm:p-5 space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-[#0E3B2E] dark:text-[#F7F2E7]">
-              ملخص البيانات المحفوظة لك
-            </h3>
-            <Sparkles className="w-4 h-4 text-[#93702C] dark:text-[#DFCFA9]" />
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="p-3 rounded-xl bg-[#F7F2E7] dark:bg-[#091914] border border-[#E5DCC6]/70 dark:border-[#1E4739] text-center">
-              <BookOpen className="w-4 h-4 mx-auto text-[#0E3B2E] dark:text-[#DFCFA9] mb-1" />
-              <div className="text-base font-bold text-[#0E3B2E] dark:text-[#F7F2E7] tabular-nums">
-                صفحة {toArabicDigits(cloudSummary.lastPage)}
-              </div>
-              <div className="text-[11px] text-[#5C6B63] dark:text-[#8DA399]">آخر موضع بالمصحف</div>
-            </div>
-
-            <div className="p-3 rounded-xl bg-[#F7F2E7] dark:bg-[#091914] border border-[#E5DCC6]/70 dark:border-[#1E4739] text-center">
-              <Bookmark className="w-4 h-4 mx-auto text-[#93702C] dark:text-[#DFCFA9] mb-1" />
-              <div className="text-base font-bold text-[#0E3B2E] dark:text-[#F7F2E7] tabular-nums">
-                {toArabicDigits(
-                  cloudSummary.bookmarksCount +
-                    cloudSummary.ayahBookmarksCount +
-                    cloudSummary.ayahNotesCount
-                )}
-              </div>
-              <div className="text-[11px] text-[#5C6B63] dark:text-[#8DA399]">فواصل وملاحظات</div>
-            </div>
-
-            <div className="p-3 rounded-xl bg-[#F7F2E7] dark:bg-[#091914] border border-[#E5DCC6]/70 dark:border-[#1E4739] text-center">
-              <CheckCircle2 className="w-4 h-4 mx-auto text-emerald-700 dark:text-emerald-400 mb-1" />
-              <div className="text-base font-bold text-[#0E3B2E] dark:text-[#F7F2E7] tabular-nums">
-                {toArabicDigits(cloudSummary.trackerDaysCount)}
-              </div>
-              <div className="text-[11px] text-[#5C6B63] dark:text-[#8DA399]">أيام التتبع المسجلة</div>
-            </div>
-
-            <div className="p-3 rounded-xl bg-[#F7F2E7] dark:bg-[#091914] border border-[#E5DCC6]/70 dark:border-[#1E4739] text-center">
-              <Sparkles className="w-4 h-4 mx-auto text-[#B89348] mb-1" />
-              <div className="text-base font-bold text-[#0E3B2E] dark:text-[#F7F2E7] tabular-nums">
-                {toArabicDigits(cloudSummary.tasbihLifetime)}
-              </div>
-              <div className="text-[11px] text-[#5C6B63] dark:text-[#8DA399]">مجموع التسبيح</div>
-            </div>
-          </div>
-
-          <p className="text-[11px] text-[#5C6B63] dark:text-[#8DA399] leading-relaxed">
-            تشمل المزامنة: آخر صفحة في المصحف، علامات الصفحات والآيات والملاحظات، الأذكار المقروءة والمفضلة، عداد السبحة، إعدادات المظهر والصوت والمدينة، سجل التتبع اليومي، التحديات، والحفظ.
-          </p>
-        </section>
-
-        {/* Sign Out & Delete Account */}
-        <section className="rounded-2xl bg-[#FFFCF5] dark:bg-[#102820] border border-[#E5DCC6] dark:border-[#1E4739] p-4 sm:p-5 space-y-3">
-          <button
-            type="button"
-            onClick={() => void signOutUser()}
-            className="w-full min-h-[44px] rounded-xl border border-[#E5DCC6] dark:border-[#1E4739] bg-[#F7F2E7] dark:bg-[#091914] hover:border-[#B89348] text-[#0E3B2E] dark:text-[#F7F2E7] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
-          >
-            <LogOut className="w-4 h-4" />
-            <span>تسجيل الخروج</span>
-          </button>
-
-          <p className="text-[11px] text-[#5C6B63] dark:text-[#8DA399] text-center">
-            تبقى نسخة محلية من بياناتك على هذا الجهاز عند تسجيل الخروج لتكمل استخدام التطبيق بحرية.
-          </p>
-
-          <div className="pt-3 border-t border-[#E5DCC6]/70 dark:border-[#1E4739]">
+        {/* Optional Local Username / Nickname Editor */}
+        {editingName && (
+          <div className="mt-4 flex flex-col gap-2 rounded-2xl border border-[#B89348]/35 bg-[#081914]/80 p-3 sm:flex-row">
+            <input
+              type="text"
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              maxLength={32}
+              placeholder="اكتب اسمك أو لقبك (اختياري)..."
+              aria-label="اسم المستخدم أو اللقب"
+              className="flex-1 min-h-[40px] rounded-xl border border-[#B89348]/35 bg-[#0D241C] px-3 text-sm text-[#FFFCF5] placeholder:text-[#9BAFA3] outline-none focus:border-[#E5C158]"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleSaveName();
+              }}
+            />
             <button
               type="button"
-              onClick={() => {
-                setDeleteError(null);
-                setNeedsReauthPassword(false);
-                setReauthPassword('');
-                setDeleteDialogOpen(true);
-              }}
-              className="w-full min-h-[42px] rounded-xl bg-red-600/10 hover:bg-red-600/15 border border-red-600/25 text-red-700 dark:text-red-400 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              onClick={handleSaveName}
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#B89348] px-4 text-xs font-extrabold text-[#08271E] transition hover:bg-[#c8a153] cursor-pointer"
             >
-              <Trash2 className="w-4 h-4" />
-              <span>حذف الحساب والنسخة السحابية نهائيًا</span>
+              <Check className="h-4 w-4" />
+              <span>حفظ الاسم</span>
             </button>
           </div>
-        </section>
-
-        {/* Inline Delete Confirmation Dialog */}
-        {deleteDialogOpen && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
-          >
-            <form
-              onSubmit={handleConfirmDelete}
-              className="max-w-md w-full rounded-3xl bg-[#FFFCF5] dark:bg-[#102820] border border-[#E5DCC6] dark:border-[#1E4739] p-5 sm:p-6 space-y-4 shadow-xl"
-            >
-              <div className="flex items-start gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-red-600/12 text-red-700 dark:text-red-400 flex items-center justify-center shrink-0">
-                  <AlertTriangle className="w-6 h-6" />
-                </div>
-                <div>
-                  <h4 className="text-base font-bold text-[#0E3B2E] dark:text-[#F7F2E7]">
-                    تأكيد حذف الحساب نهائيًا
-                  </h4>
-                  <p className="text-xs text-[#5C6B63] dark:text-[#C8D3CD] mt-1 leading-relaxed">
-                    سيتم حذف حسابك وجميع النسخ الاحتياطية المحفوظة في السحابة نهائيًا ولا يمكن التراجع عن هذا الإجراء.
-                  </p>
-                </div>
-              </div>
-
-              {needsReauthPassword && !isGoogleUser && (
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-[#0E3B2E] dark:text-[#DFCFA9]">
-                    كلمة المرور للتأكيد
-                  </label>
-                  <input
-                    type="password"
-                    value={reauthPassword}
-                    onChange={(e) => setReauthPassword(e.target.value)}
-                    placeholder="أدخل كلمة المرور الحالية"
-                    autoFocus
-                    className="w-full min-h-[42px] px-3 rounded-xl bg-[#F7F2E7] dark:bg-[#091914] border border-[#E5DCC6] dark:border-[#1E4739] text-sm outline-none focus:border-[#B89348]"
-                  />
-                </div>
-              )}
-
-              {deleteError && (
-                <p className="text-xs text-red-700 dark:text-red-300 bg-red-600/10 border border-red-600/20 rounded-xl px-3 py-2">
-                  {deleteError}
-                </p>
-              )}
-
-              <div className="flex items-center gap-2.5 pt-1">
-                <button
-                  type="submit"
-                  disabled={deleting}
-                  className="flex-1 min-h-[42px] rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
-                >
-                  {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-                  <span>{deleting ? 'جاري الحذف...' : 'نعم، احذف الحساب نهائيًا'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDeleteDialogOpen(false)}
-                  disabled={deleting}
-                  className="px-4 min-h-[42px] rounded-xl border border-[#E5DCC6] dark:border-[#1E4739] text-xs font-bold text-[#5C6B63] dark:text-[#C8D3CD] cursor-pointer"
-                >
-                  إلغاء
-                </button>
-              </div>
-            </form>
-          </div>
         )}
-      </div>
-    );
-  }
 
-  // =========================================================================
-  // GUEST / SIGN-IN / SIGN-UP VIEW
-  // =========================================================================
-  return (
-    <div className="space-y-5">
-      {/* Calm Optional Benefits Card */}
-      <section className="rounded-3xl bg-[#0E3B2E] text-[#F7F2E7] border border-[#B89348]/40 p-5 space-y-3.5 shadow-sm">
-        <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#B89348]/20 text-[#DFCFA9] flex items-center justify-center shrink-0">
-            <Cloud className="w-6 h-6" />
+        {/* Saved Progress Summary Grid */}
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="rounded-2xl border border-[#B89348]/25 bg-[#081C16]/75 p-3 text-center">
+            <BookOpen className="mx-auto mb-1 h-4 w-4 text-[#DFCFA9]" />
+            <p className="text-[10px] text-[#B8C8BD]">موضع المصحف</p>
+            <p className="mt-0.5 text-sm font-extrabold text-[#FFFCF5] tabular-nums">
+              ص {toArabicDigits(stats.lastPage)}
+            </p>
           </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-[#FFFCF5]">
-              احفظ تقدمك وزامنه عبر أجهزتك
-            </h2>
-            <p className="text-xs text-[#DFCFA9]/90 leading-relaxed mt-1">
-              إنشاء الحساب اختياري تمامًا؛ يعمل التطبيق بكامل مميزاته بدون حساب. وعند تسجيل الدخول تُحفظ بياناتك وتُستعاد تلقائيًا عند تغيير الهاتف أو تحديث التطبيق.
+          <div className="rounded-2xl border border-[#B89348]/25 bg-[#081C16]/75 p-3 text-center">
+            <Bookmark className="mx-auto mb-1 h-4 w-4 text-[#DFCFA9]" />
+            <p className="text-[10px] text-[#B8C8BD]">العلامات</p>
+            <p className="mt-0.5 text-sm font-extrabold text-[#FFFCF5] tabular-nums">
+              {toArabicDigits(stats.bookmarksCount)}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[#B89348]/25 bg-[#081C16]/75 p-3 text-center">
+            <Sparkles className="mx-auto mb-1 h-4 w-4 text-[#DFCFA9]" />
+            <p className="text-[10px] text-[#B8C8BD]">عداد السبحة</p>
+            <p className="mt-0.5 text-sm font-extrabold text-[#FFFCF5] tabular-nums">
+              {toArabicDigits(stats.tasbihTotal)}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[#B89348]/25 bg-[#081C16]/75 p-3 text-center">
+            <CheckCircle2 className="mx-auto mb-1 h-4 w-4 text-[#DFCFA9]" />
+            <p className="text-[10px] text-[#B8C8BD]">الأذكار المنجزة</p>
+            <p className="mt-0.5 text-sm font-extrabold text-[#FFFCF5] tabular-nums">
+              {toArabicDigits(stats.adhkarCompletedCount)}
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-[11px]">
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/8 text-[#F7F2E7]">
-            <BookOpen className="w-4 h-4 text-[#DFCFA9] shrink-0" />
-            <span>موضع المصحف والعلامات</span>
-          </div>
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/8 text-[#F7F2E7]">
-            <Sparkles className="w-4 h-4 text-[#DFCFA9] shrink-0" />
-            <span>الأذكار والسبحة والتتبع</span>
-          </div>
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/8 text-[#F7F2E7]">
-            <Smartphone className="w-4 h-4 text-[#DFCFA9] shrink-0" />
-            <span>مزامنة فورية بين الهواتف</span>
-          </div>
-        </div>
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-[#DFCFA9]/80">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+          <span>آخر نسخة احتياطية: {formatArabicDateTime(lastBackupAt)}</span>
+        </p>
       </section>
 
-      {/* Main Auth Card */}
-      <section className="rounded-3xl bg-[#FFFCF5] dark:bg-[#102820] border border-[#E5DCC6] dark:border-[#1E4739] p-5 space-y-4">
-        {/* Mode Tabs */}
-        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#F7F2E7] dark:bg-[#091914] border border-[#E5DCC6]/70 dark:border-[#1E4739]">
+      {/* Feedback Banner */}
+      {feedbackSuccess && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-950/60 px-4 py-3 text-xs font-bold text-emerald-100"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" />
+          <span>{feedbackSuccess}</span>
+        </div>
+      )}
+      {feedbackError && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-2xl border border-rose-400/40 bg-rose-950/60 px-4 py-3 text-xs font-bold text-rose-100"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-300" />
+          <span>{feedbackError}</span>
+        </div>
+      )}
+
+      {/* Main Action Card: Backup & Restore */}
+      <section className="rounded-[24px] border border-[#E5DCC6] bg-[#FFFCF5] p-4 shadow-sm space-y-3 dark:border-[#1E4739] dark:bg-[#102820]">
+        <div className="space-y-1">
+          <h3 className="text-sm font-extrabold text-[#0E3B2E] dark:text-[#DFCFA9]">
+            النسخ الاحتياطي المحلي لبياناتك
+          </h3>
+          <p className="text-xs leading-relaxed text-[#5C6B63] dark:text-[#A7BCAD]">
+            تُحفظ جميع بياناتك داخل جهازك بدون حاجة لإنترنت أو حساب خارجي. احتفظ بنسخة احتياطية لتستعيد تقدمك بسهولة عند تحديث التطبيق أو تغيير الهاتف.
+          </p>
+        </div>
+
+        {/* Two Primary Buttons */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <button
             type="button"
-            onClick={() => switchMode('signin')}
-            className={`min-h-[38px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-              mode === 'signin'
-                ? 'bg-[#0E3B2E] text-[#FFFCF5] shadow-xs'
-                : 'text-[#5C6B63] dark:text-[#8DA399] hover:text-[#0E3B2E]'
+            onClick={openBackupPanel}
+            className={`flex min-h-[48px] items-center justify-center gap-2 rounded-2xl px-4 text-xs font-extrabold transition active:scale-[0.98] cursor-pointer ${
+              activePanel === 'backup'
+                ? 'bg-[#B89348] text-[#08271E] ring-2 ring-[#B89348]/40'
+                : 'bg-[#0E3B2E] text-[#DFCFA9] hover:bg-[#124839]'
             }`}
           >
-            <LogIn className="w-3.5 h-3.5" />
-            <span>تسجيل الدخول</span>
+            <Download className="h-4 w-4 shrink-0" />
+            <span>حفظ نسخة احتياطية من تقدمي</span>
           </button>
 
           <button
             type="button"
-            onClick={() => switchMode('signup')}
-            className={`min-h-[38px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-              mode === 'signup'
-                ? 'bg-[#0E3B2E] text-[#FFFCF5] shadow-xs'
-                : 'text-[#5C6B63] dark:text-[#8DA399] hover:text-[#0E3B2E]'
+            onClick={() => {
+              clearFeedback();
+              setActivePanel((prev) => (prev === 'restore' ? 'none' : 'restore'));
+            }}
+            className={`flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border px-4 text-xs font-extrabold transition active:scale-[0.98] cursor-pointer ${
+              activePanel === 'restore'
+                ? 'border-[#B89348] bg-[#B89348]/20 text-[#0E3B2E] dark:text-[#DFCFA9]'
+                : 'border-[#B89348]/55 bg-[#F7F2E7] text-[#0E3B2E] hover:bg-[#EDE5D2] dark:bg-[#091914] dark:text-[#DFCFA9] dark:hover:bg-[#0D241C]'
             }`}
           >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>إنشاء حساب</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => switchMode('reset')}
-            className={`min-h-[38px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-              mode === 'reset'
-                ? 'bg-[#0E3B2E] text-[#FFFCF5] shadow-xs'
-                : 'text-[#5C6B63] dark:text-[#8DA399] hover:text-[#0E3B2E]'
-            }`}
-          >
-            <KeyRound className="w-3.5 h-3.5" />
-            <span>نسيت الكلمة؟</span>
+            <Upload className="h-4 w-4 shrink-0" />
+            <span>استعادة تقدمي السابق</span>
           </button>
         </div>
 
-        {/* Google Sign-In Button */}
-        {mode !== 'reset' && (
-          <>
-            <button
-              type="button"
-              onClick={() => void handleGoogleSignIn()}
-              disabled={googleBusy || busy}
-              className="w-full min-h-[46px] px-4 rounded-xl bg-white dark:bg-[#091914] border border-[#E5DCC6] dark:border-[#1E4739] hover:border-[#B89348] text-[#1B2B25] dark:text-[#F7F2E7] text-sm font-bold flex items-center justify-center gap-2.5 cursor-pointer transition-colors disabled:opacity-60 shadow-xs"
-            >
-              {googleBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <GoogleIcon />}
-              <span>المتابعة بحساب Google</span>
-            </button>
+        {/* Backup Options Panel */}
+        {activePanel === 'backup' && (
+          <div className="space-y-3 rounded-2xl border border-[#B89348]/45 bg-[#F7F2E7] p-3.5 dark:bg-[#091914]">
+            <p className="text-xs font-bold text-[#0E3B2E] dark:text-[#DFCFA9]">
+              اختر طريقة حفظ النسخة الاحتياطية:
+            </p>
 
-            <div className="flex items-center gap-3 text-[11px] text-[#5C6B63] dark:text-[#8DA399]">
-              <div className="h-px flex-1 bg-[#E5DCC6] dark:bg-[#1E4739]" />
-              <span>أو بالبريد الإلكتروني</span>
-              <div className="h-px flex-1 bg-[#E5DCC6] dark:bg-[#1E4739]" />
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={handleDownloadJson}
+                className="flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[#0E3B2E] px-3 text-xs font-bold text-[#FFFCF5] transition hover:bg-[#144E3D] cursor-pointer"
+              >
+                <FileJson className="h-4 w-4 text-[#DFCFA9]" />
+                <span>تنزيل كملف JSON</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleCopyBackupCode()}
+                className="flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-[#B89348] bg-[#B89348]/15 px-3 text-xs font-bold text-[#0E3B2E] transition hover:bg-[#B89348]/25 dark:text-[#DFCFA9] cursor-pointer"
+              >
+                {copiedCode ? (
+                  <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />
+                ) : (
+                  <ClipboardCopy className="h-4 w-4 text-[#B89348]" />
+                )}
+                <span>{copiedCode ? 'تم نسخ الكود' : 'نسخ ككود احتياطي'}</span>
+              </button>
             </div>
-          </>
+
+            {generatedCode && (
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold text-[#5C6B63] dark:text-[#A7BCAD]">
+                  الكود الاحتياطي (يمكنك تحديده ونسخه يدوياً):
+                </label>
+                <textarea
+                  readOnly
+                  dir="ltr"
+                  rows={3}
+                  value={generatedCode}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="w-full rounded-xl border border-[#E5DCC6] bg-[#FFFCF5] p-2.5 font-mono text-[10px] leading-relaxed text-[#0E3B2E] outline-none dark:border-[#1E4739] dark:bg-[#0D241C] dark:text-[#DFCFA9]"
+                />
+              </div>
+            )}
+          </div>
         )}
 
-        {/* Email / Password / Reset Form */}
-        <form onSubmit={handleSubmitAuth} className="space-y-3.5" noValidate>
-          {mode === 'signup' && (
+        {/* Restore Options Panel */}
+        {activePanel === 'restore' && (
+          <div className="space-y-3 rounded-2xl border border-[#B89348]/45 bg-[#F7F2E7] p-3.5 dark:bg-[#091914]">
+            <p className="text-xs font-bold text-[#0E3B2E] dark:text-[#DFCFA9]">
+              ارفع ملف النسخة الاحتياطية (.json) أو الصق الكود الاحتياطي بالأسفل:
+            </p>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json,text/plain"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#B89348] bg-[#FFFCF5] px-3 text-xs font-bold text-[#0E3B2E] transition hover:bg-[#EDE5D2] dark:bg-[#0D241C] dark:text-[#DFCFA9] dark:hover:bg-[#133328] cursor-pointer"
+            >
+              <Upload className="h-4 w-4 text-[#B89348]" />
+              <span>اختيار ملف النسخة الاحتياطية (JSON)</span>
+            </button>
+
             <div className="space-y-1.5">
               <label
-                htmlFor="account-name"
-                className="block text-xs font-bold text-[#0E3B2E] dark:text-[#DFCFA9]"
+                htmlFor="restore-backup-code"
+                className="block text-[11px] font-semibold text-[#5C6B63] dark:text-[#A7BCAD]"
               >
-                الاسم (اختياري)
+                أو الصق الكود الاحتياطي هنا:
               </label>
-              <input
-                id="account-name"
-                type="text"
-                value={nameInput}
-                onChange={(e) => setNameInput(e.target.value)}
-                maxLength={80}
-                placeholder="مثال: عبد الله محمد"
-                className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#F7F2E7] dark:bg-[#091914] border border-[#E5DCC6] dark:border-[#1E4739] text-sm outline-none focus:border-[#B89348]"
+              <textarea
+                id="restore-backup-code"
+                dir="ltr"
+                rows={3}
+                value={restoreText}
+                onChange={(e) => setRestoreText(e.target.value)}
+                placeholder="ADHKAR-BKP:... أو محتوى ملف JSON"
+                className="w-full rounded-xl border border-[#E5DCC6] bg-[#FFFCF5] p-2.5 font-mono text-[11px] leading-relaxed text-[#0E3B2E] outline-none focus:border-[#B89348] dark:border-[#1E4739] dark:bg-[#0D241C] dark:text-[#DFCFA9]"
               />
             </div>
-          )}
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="account-email"
-              className="block text-xs font-bold text-[#0E3B2E] dark:text-[#DFCFA9]"
+            <button
+              type="button"
+              onClick={handleRestoreFromCode}
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#0E3B2E] px-4 text-xs font-extrabold text-[#DFCFA9] transition hover:bg-[#124839] cursor-pointer"
             >
-              البريد الإلكتروني
-            </label>
-            <input
-              id="account-email"
-              type="email"
-              dir="ltr"
-              value={emailInput}
-              onChange={(e) => setEmailInput(e.target.value)}
-              placeholder="name@example.com"
-              autoComplete="email"
-              className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#F7F2E7] dark:bg-[#091914] border border-[#E5DCC6] dark:border-[#1E4739] text-sm text-right outline-none focus:border-[#B89348]"
-            />
+              <RotateCcw className="h-4 w-4" />
+              <span>استعادة البيانات الآن</span>
+            </button>
           </div>
+        )}
+      </section>
 
-          {mode !== 'reset' && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="account-password"
-                  className="block text-xs font-bold text-[#0E3B2E] dark:text-[#DFCFA9]"
-                >
-                  كلمة المرور
-                </label>
-                {mode === 'signin' && (
-                  <button
-                    type="button"
-                    onClick={() => switchMode('reset')}
-                    className="text-[11px] font-semibold text-[#93702C] dark:text-[#DFCFA9] hover:underline cursor-pointer"
-                  >
-                    نسيت كلمة المرور؟
-                  </button>
-                )}
-              </div>
-              <div className="relative">
-                <input
-                  id="account-password"
-                  type={showPassword ? 'text' : 'password'}
-                  dir="ltr"
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  placeholder="٦ أحرف على الأقل"
-                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                  className="w-full min-h-[44px] pl-10 pr-3.5 rounded-xl bg-[#F7F2E7] dark:bg-[#091914] border border-[#E5DCC6] dark:border-[#1E4739] text-sm text-right outline-none focus:border-[#B89348]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((s) => !s)}
-                  aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-[#5C6B63] dark:text-[#8DA399] cursor-pointer"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {feedbackError && (
-            <div className="p-3 rounded-xl bg-red-600/10 border border-red-600/25 text-xs font-semibold text-red-700 dark:text-red-300 leading-relaxed">
-              {feedbackError}
-            </div>
-          )}
-
-          {feedbackSuccess && (
-            <div className="p-3 rounded-xl bg-emerald-600/10 border border-emerald-600/25 text-xs font-semibold text-emerald-800 dark:text-emerald-300 leading-relaxed">
-              {feedbackSuccess}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={busy || googleBusy}
-            className="w-full min-h-[46px] rounded-xl bg-[#0E3B2E] hover:bg-[#134A3A] text-[#FFFCF5] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-60"
-          >
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />}
-            <span>
-              {mode === 'signin'
-                ? 'تسجيل الدخول'
-                : mode === 'signup'
-                ? 'إنشاء حساب وبدء المزامنة'
-                : 'إرسال رابط استعادة كلمة المرور'}
-            </span>
-          </button>
-        </form>
+      {/* What gets included note */}
+      <section className="rounded-2xl border border-[#E5DCC6] bg-[#FFFCF5] p-4 dark:border-[#1E4739] dark:bg-[#102820]">
+        <p className="text-[11px] leading-relaxed text-[#5C6B63] dark:text-[#8DA399]">
+          تشمل النسخة الاحتياطية: الاسم المحلي، آخر صفحة في المصحف، العلامات المرجعية والملاحظات، عداد السبحة، إنجاز الأذكار والمتابعة اليومية، صفحات الحفظ، وإعدادات تنبيه الصلوات.
+        </p>
       </section>
     </div>
   );

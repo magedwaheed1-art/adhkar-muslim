@@ -4,9 +4,11 @@ import {
   Bookmark as BookmarkIcon,
   BookOpen,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Eye,
+  EyeOff,
   Loader2,
   Minus,
   Palette,
@@ -224,6 +226,10 @@ export const MushafView: React.FC<Props> = ({
   const [rulingsLoading, setRulingsLoading] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<'tafsir' | 'tajweed'>('tafsir');
   const [hiddenScanAyahs, setHiddenScanAyahs] = useState<Set<string>>(new Set());
+  const [showTasmeePanel, setShowTasmeePanel] = useState(false);
+  const [tasmeeFromKey, setTasmeeFromKey] = useState('');
+  const [tasmeeToKey, setTasmeeToKey] = useState('');
+  const [tasmeeMaskActive, setTasmeeMaskActive] = useState(false);
   const [inspectorLoading, setInspectorLoading] = useState(false);
   const [inspectorError, setInspectorError] = useState<string | null>(null);
   const [inspectorNotice, setInspectorNotice] = useState<string | null>(null);
@@ -442,6 +448,13 @@ export const MushafView: React.FC<Props> = ({
 
   // Auto-scroll / Auto-page-turn
   const [autoScrollEnabled, setAutoScrollEnabled] = useState(false);
+  const [verticalRange, setVerticalRange] = useState<{ start: number; end: number }>(() => ({
+    start: Math.max(1, page),
+    end: Math.min(604, page + 4),
+  }));
+  const verticalScrollRef = useRef<HTMLDivElement | null>(null);
+  const isVerticalSyncRef = useRef(false);
+  const verticalPageRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const [autoScrollSpeed, setAutoScrollSpeed] = useState<AutoScrollSpeed>('medium');
   const [autoScrollProgress, setAutoScrollProgress] = useState(0);
   const userTouchingRef = useRef(false);
@@ -1023,6 +1036,106 @@ export const MushafView: React.FC<Props> = ({
   }, [boundsLoaded, page, pageAyahsMeta]);
   activeQueueRef.current = currentPageQueue;
 
+  // Keep Tasmee From/To defaults synced strictly to the current page's ayahs
+  useEffect(() => {
+    if (!currentPageQueue.length) {
+      setTasmeeFromKey('');
+      setTasmeeToKey('');
+      return;
+    }
+    const firstKey = `${currentPageQueue[0].surahNumber}:${currentPageQueue[0].numberInSurah}`;
+    const lastKey = `${currentPageQueue[currentPageQueue.length - 1].surahNumber}:${
+      currentPageQueue[currentPageQueue.length - 1].numberInSurah
+    }`;
+    setTasmeeFromKey(firstKey);
+    setTasmeeToKey(lastKey);
+  }, [page, currentPageQueue]);
+
+  const applyTasmeeMask = useCallback(
+    (fromKeyOverride?: string, toKeyOverride?: string) => {
+      if (!currentPageQueue.length) return;
+      const keys = currentPageQueue.map((a) => `${a.surahNumber}:${a.numberInSurah}`);
+      const targetFrom = fromKeyOverride ?? tasmeeFromKey;
+      const targetTo = toKeyOverride ?? tasmeeToKey;
+      const rawFromIdx = keys.indexOf(targetFrom);
+      const rawToIdx = keys.indexOf(targetTo);
+      const fromIdx = rawFromIdx >= 0 ? rawFromIdx : 0;
+      const toIdx = rawToIdx >= 0 ? Math.max(fromIdx, rawToIdx) : keys.length - 1;
+      const nextRange = keys.slice(fromIdx, toIdx + 1);
+      setHiddenScanAyahs((prev) => {
+        const next = new Set(prev);
+        keys.forEach((k) => next.delete(k));
+        nextRange.forEach((k) => next.add(k));
+        return next;
+      });
+      setTasmeeMaskActive(true);
+    },
+    [currentPageQueue, tasmeeFromKey, tasmeeToKey]
+  );
+
+  const revealAllTasmeeAyahs = useCallback(() => {
+    setHiddenScanAyahs(new Set());
+    setTasmeeMaskActive(false);
+  }, []);
+
+  const closeTasmeeAndReveal = useCallback(() => {
+    setShowTasmeePanel(false);
+    setHiddenScanAyahs(new Set());
+    setTasmeeMaskActive(false);
+  }, []);
+
+  const handleToggleTasmee = useCallback(() => {
+    if (showTasmeePanel || hiddenScanAyahs.size > 0) {
+      closeTasmeeAndReveal();
+      return;
+    }
+    setShowAudioPanel(false);
+    if (currentPageQueue.length > 0) {
+      const firstKey = `${currentPageQueue[0].surahNumber}:${currentPageQueue[0].numberInSurah}`;
+      const lastKey = `${currentPageQueue[currentPageQueue.length - 1].surahNumber}:${
+        currentPageQueue[currentPageQueue.length - 1].numberInSurah
+      }`;
+      setTasmeeFromKey(firstKey);
+      setTasmeeToKey(lastKey);
+    }
+    setShowTasmeePanel(true);
+  }, [showTasmeePanel, hiddenScanAyahs.size, closeTasmeeAndReveal, currentPageQueue]);
+
+  const handleChangeTasmeeFrom = useCallback(
+    (nextFromKey: string) => {
+      const keys = currentPageQueue.map((a) => `${a.surahNumber}:${a.numberInSurah}`);
+      const nextFromIdx = keys.indexOf(nextFromKey);
+      const curToIdx = keys.indexOf(tasmeeToKey);
+      const safeToKey =
+        nextFromIdx >= 0 && curToIdx >= nextFromIdx
+          ? tasmeeToKey
+          : nextFromKey;
+      setTasmeeFromKey(nextFromKey);
+      if (safeToKey !== tasmeeToKey) setTasmeeToKey(safeToKey);
+      if (tasmeeMaskActive) {
+        applyTasmeeMask(nextFromKey, safeToKey);
+      }
+    },
+    [currentPageQueue, tasmeeToKey, tasmeeMaskActive, applyTasmeeMask]
+  );
+
+  const handleChangeTasmeeTo = useCallback(
+    (nextToKey: string) => {
+      const keys = currentPageQueue.map((a) => `${a.surahNumber}:${a.numberInSurah}`);
+      const curFromIdx = keys.indexOf(tasmeeFromKey);
+      const nextToIdx = keys.indexOf(nextToKey);
+      const safeToKey =
+        nextToIdx >= 0 && curFromIdx >= 0 && nextToIdx < curFromIdx
+          ? tasmeeFromKey
+          : nextToKey;
+      setTasmeeToKey(safeToKey);
+      if (tasmeeMaskActive) {
+        applyTasmeeMask(tasmeeFromKey, safeToKey);
+      }
+    },
+    [currentPageQueue, tasmeeFromKey, tasmeeMaskActive, applyTasmeeMask]
+  );
+
   // Check whether current page's ayahs (or full surah for full-surah-only reciters) are already cached
   useEffect(() => {
     let active = true;
@@ -1056,34 +1169,56 @@ export const MushafView: React.FC<Props> = ({
     setShowBars((prev) => !prev);
   };
 
-  // Auto-scroll effect (smooth scrolling in scrollable modes; timed page turn in scan PNG mode)
+  // Keep vertical page window synced when user jumps via surah list or bottom scrubber
+  useEffect(() => {
+    if (!autoScrollEnabled || mode !== 'scan') return;
+    if (isVerticalSyncRef.current) {
+      isVerticalSyncRef.current = false;
+      return;
+    }
+    setVerticalRange({
+      start: Math.max(1, page),
+      end: Math.min(604, page + 4),
+    });
+    if (verticalScrollRef.current) {
+      verticalScrollRef.current.scrollTop = 0;
+    }
+  }, [autoScrollEnabled, mode, page]);
+
+  // Continuous smooth vertical auto-scroll (uses stacked container in scan mode, window scroll in text modes)
   useEffect(() => {
     if (!autoScrollEnabled || showIndex) return;
 
     if (mode === 'scan') {
-      // If audio is actively playing, audio itself handles advancing pages seamlessly
-      if (ayahPlaying) return;
-      const durationMs = AUTO_SCROLL_PAGE_MS[autoScrollSpeed];
-      const startTime = performance.now();
       let rafId = 0;
+      let lastTime = performance.now();
+      const pxPerSec = AUTO_SCROLL_PX_PER_SEC[autoScrollSpeed];
 
-      const tick = (now: number) => {
-        const elapsed = now - startTime;
-        const pct = Math.min(100, (elapsed / durationMs) * 100);
-        setAutoScrollProgress(pct);
-        if (elapsed >= durationMs) {
-          if (pageRef.current < 604) {
-            onChangePage(pageRef.current + 1);
+      const step = (now: number) => {
+        const dt = Math.min(0.1, (now - lastTime) / 1000);
+        lastTime = now;
+        const container = verticalScrollRef.current;
+        if (container && !userTouchingRef.current) {
+          const maxScroll = container.scrollHeight - container.clientHeight;
+          if (container.scrollTop < maxScroll - 2) {
+            container.scrollTop += pxPerSec * dt;
+            const pct = maxScroll > 0 ? Math.min(100, (container.scrollTop / maxScroll) * 100) : 0;
+            setAutoScrollProgress(pct);
+          } else if (verticalRange.end < 604) {
+            setVerticalRange((prev) => ({
+              start: prev.start,
+              end: Math.min(604, prev.end + 4),
+            }));
           } else {
             setAutoScrollEnabled(false);
             setAutoScrollProgress(0);
+            return;
           }
-          return;
         }
-        rafId = requestAnimationFrame(tick);
+        rafId = requestAnimationFrame(step);
       };
 
-      rafId = requestAnimationFrame(tick);
+      rafId = requestAnimationFrame(step);
       return () => cancelAnimationFrame(rafId);
     }
 
@@ -1110,7 +1245,41 @@ export const MushafView: React.FC<Props> = ({
 
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [autoScrollEnabled, autoScrollSpeed, mode, page, ayahPlaying, showIndex, onChangePage]);
+  }, [autoScrollEnabled, autoScrollSpeed, mode, showIndex, verticalRange.end]);
+
+  const handleVerticalScroll = useCallback(() => {
+    const container = verticalScrollRef.current;
+    if (!container) return;
+
+    const maxScroll = container.scrollHeight - container.clientHeight;
+    if (maxScroll > 0) {
+      setAutoScrollProgress(Math.min(100, Math.max(0, (container.scrollTop / maxScroll) * 100)));
+    }
+
+    // Append next pages smoothly as user approaches bottom
+    if (container.scrollHeight - container.scrollTop - container.clientHeight < 900) {
+      setVerticalRange((prev) =>
+        prev.end < 604 ? { start: prev.start, end: Math.min(604, prev.end + 4) } : prev
+      );
+    }
+
+    // Sync active page indicator with the page currently centered near top third
+    const anchorY = container.scrollTop + container.clientHeight * 0.35;
+    let visiblePage = pageRef.current;
+    for (let p = verticalRange.start; p <= verticalRange.end; p++) {
+      const el = verticalPageRefs.current[p];
+      if (!el) continue;
+      if (el.offsetTop <= anchorY) {
+        visiblePage = p;
+      } else {
+        break;
+      }
+    }
+    if (visiblePage !== pageRef.current) {
+      isVerticalSyncRef.current = true;
+      onChangePage(visiblePage);
+    }
+  }, [verticalRange.start, verticalRange.end, onChangePage]);
 
   const playRefAtIndex = useCallback(
     async (list: AyahRef[], idx: number) => {
@@ -2457,9 +2626,17 @@ export const MushafView: React.FC<Props> = ({
               setIndexTab('surahs');
               setShowIndex(true);
             }}
-            className="font-quran text-sm font-bold cursor-pointer hover:opacity-80"
+            aria-label="اختيار السورة والانتقال إليها"
+            className={`font-quran inline-flex items-center gap-1 rounded-lg border px-2.5 py-0.5 text-sm font-bold cursor-pointer transition hover:opacity-90 active:scale-[0.98] ${
+              mushafTheme.id === 'night'
+                ? 'border-[#DFCFA9]/30 bg-white/5 text-[#DFCFA9]'
+                : 'border-[#0E3B2E]/20 bg-[#0E3B2E]/5 text-[#0E3B2E]'
+            }`}
           >
-            {currentSurahInfo.name.startsWith('سورة') ? currentSurahInfo.name : `سورة ${currentSurahInfo.name}`}
+            <span>
+              {currentSurahInfo.name.startsWith('سورة') ? currentSurahInfo.name : `سورة ${currentSurahInfo.name}`}
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-85" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -2475,7 +2652,148 @@ export const MushafView: React.FC<Props> = ({
         </div>
       )}
 
-      {mode === 'scan' ? (
+      {mode === 'scan' && autoScrollEnabled ? (
+        <div
+          ref={verticalScrollRef}
+          onScroll={handleVerticalScroll}
+          onTouchStart={() => {
+            userTouchingRef.current = true;
+          }}
+          onTouchEnd={() => {
+            userTouchingRef.current = false;
+          }}
+          onTouchCancel={() => {
+            userTouchingRef.current = false;
+          }}
+          onMouseDown={() => {
+            userTouchingRef.current = true;
+          }}
+          onMouseUp={() => {
+            userTouchingRef.current = false;
+          }}
+          onClick={() => toggleBars()}
+          className={`flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden overscroll-contain px-2 pt-1 pb-24 ${mushafTheme.outerBg}`}
+        >
+          <div className="mx-auto flex max-w-2xl flex-col items-center gap-3">
+            {verticalRange.start > 1 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const prevPage = Math.max(1, verticalRange.start - 1);
+                  setVerticalRange((prev) => ({
+                    start: prevPage,
+                    end: prev.end,
+                  }));
+                }}
+                className={`rounded-full border px-4 py-1 text-[11px] font-bold cursor-pointer transition ${
+                  mushafTheme.id === 'night'
+                    ? 'border-[#DFCFA9]/35 bg-white/10 text-[#DFCFA9]'
+                    : 'border-[#0E3B2E]/25 bg-[#0E3B2E]/8 text-[#0E3B2E]'
+                }`}
+              >
+                عرض الصفحة السابقة ({toArabicDigits(verticalRange.start - 1)})
+              </button>
+            )}
+
+            {Array.from(
+              { length: verticalRange.end - verticalRange.start + 1 },
+              (_, idx) => verticalRange.start + idx
+            ).map((p) => (
+              <div
+                key={`vpage-${p}`}
+                ref={(el) => {
+                  verticalPageRefs.current[p] = el;
+                }}
+                className="w-full"
+              >
+                <div className="relative mx-auto w-full max-w-2xl">
+                  <img
+                    src={getMushafPageUrl(p, settings.mushafQuality)}
+                    alt={`صفحة ${p} من مصحف المدينة المنورة 1405هـ`}
+                    referrerPolicy="no-referrer"
+                    loading="lazy"
+                    draggable={false}
+                    style={mushafTheme.imgFilter ? { filter: mushafTheme.imgFilter } : undefined}
+                    className="mushaf-no-callout block w-full rounded-lg shadow-sm select-none"
+                  />
+                  {hiddenScanAyahs.size > 0 && boundsLoaded && (
+                    <svg
+                      viewBox={`0 0 ${MUSHAF_IMG_WIDTH} ${MUSHAF_IMG_HEIGHT}`}
+                      preserveAspectRatio="none"
+                      className="absolute inset-0 w-full h-full"
+                    >
+                      {getPageAyahRects(p).map((rect, idx) => {
+                        const key = `${rect.surahNumber}:${rect.numberInSurah}`;
+                        if (!hiddenScanAyahs.has(key)) return null;
+                        const padX = 5;
+                        const padY = 4;
+                        const x = Math.max(0, rect.x1 - padX);
+                        const y = Math.max(0, rect.y1 - padY);
+                        const w = Math.min(MUSHAF_IMG_WIDTH - x, rect.x2 - rect.x1 + padX * 2);
+                        const h = Math.min(MUSHAF_IMG_HEIGHT - y, rect.y2 - rect.y1 + padY * 2);
+                        return (
+                          <rect
+                            key={`v-mask-${p}-${key}-${idx}`}
+                            x={x}
+                            y={y}
+                            width={w}
+                            height={h}
+                            rx={12}
+                            ry={12}
+                            fill={hiddenMaskFill}
+                            stroke="#B89348"
+                            strokeWidth={2.5}
+                            strokeDasharray="6 4"
+                            className="cursor-pointer"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setHiddenScanAyahs((prev) => {
+                                const next = new Set(prev);
+                                next.delete(key);
+                                return next;
+                              });
+                            }}
+                          />
+                        );
+                      })}
+                    </svg>
+                  )}
+                </div>
+                <div
+                  className={`mt-1 flex items-center justify-center gap-2 text-[10px] font-bold tabular-nums ${
+                    mushafTheme.id === 'night' ? 'text-[#DFCFA9]/75' : 'text-[#0E3B2E]/70'
+                  }`}
+                >
+                  <span>صفحة {toArabicDigits(p)}</span>
+                  <span>·</span>
+                  <span>{p % 2 === 1 ? 'صفحة يمين ◀' : '▶ صفحة شمال'}</span>
+                </div>
+              </div>
+            ))}
+
+            {verticalRange.end < 604 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setVerticalRange((prev) => ({
+                    start: prev.start,
+                    end: Math.min(604, prev.end + 4),
+                  }));
+                }}
+                className={`mt-1 rounded-full border px-4 py-1.5 text-[11px] font-bold cursor-pointer transition ${
+                  mushafTheme.id === 'night'
+                    ? 'border-[#DFCFA9]/35 bg-white/10 text-[#DFCFA9]'
+                    : 'border-[#0E3B2E]/25 bg-[#0E3B2E]/8 text-[#0E3B2E]'
+                }`}
+              >
+                تحميل المزيد من الصفحات
+              </button>
+            )}
+          </div>
+        </div>
+      ) : mode === 'scan' ? (
         <div
           className={`mushaf-no-callout flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden touch-pan-x pb-0 ${mushafTheme.outerBg}`}
           onTouchStart={handleScanTouchStart}
@@ -2621,6 +2939,42 @@ export const MushafView: React.FC<Props> = ({
                     );
                   })}
 
+                  {/* Subtle gold reveal hint centered inside the widest rect of each hidden ayah */}
+                  {hiddenScanAyahs.size > 0 &&
+                    Array.from(
+                      pageAyahRects.reduce((map, rect) => {
+                        const key = `${rect.surahNumber}:${rect.numberInSurah}`;
+                        if (!hiddenScanAyahs.has(key)) return map;
+                        const prev = map.get(key);
+                        const w = rect.x2 - rect.x1;
+                        if (!prev || w > prev.x2 - prev.x1) {
+                          map.set(key, rect);
+                        }
+                        return map;
+                      }, new Map<string, AyahRect>())
+                    ).map(([key, rect]) => {
+                      const w = rect.x2 - rect.x1;
+                      const h = rect.y2 - rect.y1;
+                      if (w < 130 || h < 24) return null;
+                      const cx = (rect.x1 + rect.x2) / 2;
+                      const cy = (rect.y1 + rect.y2) / 2;
+                      return (
+                        <text
+                          key={`hint-${key}`}
+                          x={cx}
+                          y={cy + 6}
+                          textAnchor="middle"
+                          fill="#93702C"
+                          fillOpacity={0.78}
+                          fontSize={Math.min(20, Math.max(14, Math.round(h * 0.34)))}
+                          fontWeight="700"
+                          fontFamily="sans-serif"
+                        >
+                          اضغط لإظهار الآية
+                        </text>
+                      );
+                    })}
+
                   {/* Orange Circles on Selected Ayahs */}
                   {selectedAyahRefs.map((ref) => {
                     const rects = pageAyahRects.filter(
@@ -2724,6 +3078,18 @@ export const MushafView: React.FC<Props> = ({
                 );
               }}
               onToggleBars={toggleBars}
+              onAyahClick={(ayah) => {
+                const key = `${ayah.surah.number}:${ayah.numberInSurah}`;
+                if (hiddenScanAyahs.has(key)) {
+                  setHiddenScanAyahs((prev) => {
+                    const next = new Set(prev);
+                    next.delete(key);
+                    return next;
+                  });
+                } else {
+                  toggleBars();
+                }
+              }}
             />
           )}
 
@@ -2816,10 +3182,30 @@ export const MushafView: React.FC<Props> = ({
                       </span>
                     </div>
                     <p
-                      className="font-quran leading-[2] text-[#0E3B2E] dark:text-[#F7F2E7]"
+                      onClick={(e) => {
+                        if (!hiddenScanAyahs.has(ayahKey)) return;
+                        e.stopPropagation();
+                        setHiddenScanAyahs((prev) => {
+                          const next = new Set(prev);
+                          next.delete(ayahKey);
+                          return next;
+                        });
+                      }}
+                      className={`font-quran leading-[2] text-[#0E3B2E] dark:text-[#F7F2E7] transition-all ${
+                        hiddenScanAyahs.has(ayahKey)
+                          ? 'relative cursor-pointer rounded-xl border border-dashed border-[#B89348] bg-[#FBF7EC] dark:bg-[#0F211B] px-3 py-2 select-none'
+                          : ''
+                      }`}
                       style={{ fontSize: `${Math.round(24 * mushafFontScale)}px` }}
                     >
-                      {ayah.text}
+                      {hiddenScanAyahs.has(ayahKey) ? (
+                        <span className="inline-flex items-center gap-2 text-sm font-sans font-bold text-[#93702C] dark:text-[#DFCFA9]">
+                          <EyeOff className="w-4 h-4 shrink-0" />
+                          <span>اضغط لإظهار الآية {toArabicDigits(ayah.numberInSurah)}</span>
+                        </span>
+                      ) : (
+                        ayah.text
+                      )}
                     </p>
                     <div className="pt-3 border-t border-[#E5DCC6]/70 dark:border-[#1E4739] space-y-2">
                       <div>
@@ -2860,6 +3246,8 @@ export const MushafView: React.FC<Props> = ({
             showBars
               ? showAudioPanel
                 ? 'bottom-[248px]'
+                : showTasmeePanel
+                ? 'bottom-[198px]'
                 : 'bottom-[78px]'
               : 'bottom-4'
           } left-1/2 -translate-x-1/2 z-[56] px-3.5 py-1.5 rounded-full text-white text-[11px] font-semibold shadow-lg cursor-pointer whitespace-nowrap ${
@@ -2878,7 +3266,7 @@ export const MushafView: React.FC<Props> = ({
         >
           <button
             type="button"
-            onClick={() => setHiddenScanAyahs(new Set())}
+            onClick={revealAllTasmeeAyahs}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0E3B2E] text-[#DFCFA9] border border-[#B89348] text-xs font-bold shadow-lg cursor-pointer whitespace-nowrap"
           >
             <Eye className="w-3.5 h-3.5" />
@@ -2895,6 +3283,7 @@ export const MushafView: React.FC<Props> = ({
         pageAyahs={currentPageQueue}
         audioPanelOpen={showAudioPanel}
         onPlayButtonPress={() => {
+          setShowTasmeePanel(false);
           setShowAudioPanel((open) => !open);
         }}
         onCloseAudioPanel={() => setShowAudioPanel(false)}
@@ -3000,14 +3389,35 @@ export const MushafView: React.FC<Props> = ({
         isScanMode={mode === 'scan'}
         onToggleAutoScroll={() => {
           setShowAudioPanel(false);
-          setAutoScrollEnabled((v) => !v);
+          setAutoScrollEnabled((prev) => {
+            const next = !prev;
+            if (next) {
+              setVerticalRange({
+                start: Math.max(1, pageRef.current),
+                end: Math.min(604, pageRef.current + 4),
+              });
+            }
+            setAutoScrollProgress(0);
+            return next;
+          });
         }}
         onChangeAutoScrollSpeed={setAutoScrollSpeed}
         onOpenSearch={() => {
           setShowAudioPanel(false);
+          setShowTasmeePanel(false);
           setIndexTab('search');
           setShowIndex(true);
         }}
+        tasmeeOpen={showTasmeePanel}
+        tasmeeHiddenCount={currentPageHiddenCount}
+        tasmeeFromKey={tasmeeFromKey}
+        tasmeeToKey={tasmeeToKey}
+        onToggleTasmee={handleToggleTasmee}
+        onCloseTasmeePanel={closeTasmeeAndReveal}
+        onChangeTasmeeFrom={handleChangeTasmeeFrom}
+        onChangeTasmeeTo={handleChangeTasmeeTo}
+        onApplyTasmeeMask={() => applyTasmeeMask()}
+        onRevealAllTasmee={revealAllTasmeeAyahs}
       />
 
       {/* Selected Ayah Inspector Bottom Sheet (Tafsir + Word Meanings + Tajweed + Bookmark + Share + Play) */}

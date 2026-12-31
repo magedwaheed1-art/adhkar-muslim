@@ -44,11 +44,36 @@ interface Props {
   onUpdateSettings?: (next: AppSettings) => void;
 }
 
+const MosqueIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={1.9}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    {/* Crescent above central dome */}
+    <path d="M12 2.5a1.6 1.6 0 1 0 1.4 2.35 1.35 1.35 0 0 1-1.4-2.35Z" />
+    {/* Central dome */}
+    <path d="M7.5 11.5C7.5 8.8 9.5 6.8 12 6.8s4.5 2 4.5 4.7" />
+    {/* Side minaret */}
+    <path d="M4.2 21V9.2L5.5 7l1.3 2.2V21" />
+    {/* Main mosque body & arch doorway */}
+    <path d="M3 21h18" />
+    <path d="M6.8 11.5h10.4V21" />
+    <path d="M17.2 11.5h2.2V21" />
+    <path d="M10.4 21v-4.2a1.6 1.6 0 0 1 3.2 0V21" />
+  </svg>
+);
+
 const MOBILE_TABS: { id: AppRoute; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'more', label: 'المزيد', icon: MoreHorizontal },
   { id: 'adhkar', label: 'أذكار المسلم', icon: ScrollText },
   { id: 'mushaf', label: 'قرآن', icon: BookOpen },
-  { id: 'radio', label: 'إذاعة القرآن', icon: Radio },
+  { id: 'prayer', label: 'الأذان', icon: MosqueIcon },
   { id: 'home', label: 'أذكاري', icon: Home },
 ];
 
@@ -69,7 +94,7 @@ const DESKTOP_NAV: { group: string; items: { id: AppRoute; label: string; icon: 
   {
     group: 'الأذكار والعبادات',
     items: [
-      { id: 'adhkar', label: 'الأذكار الكاملة', icon: ScrollText },
+      { id: 'adhkar', label: 'أذكار المسلم', icon: ScrollText },
       { id: 'duas', label: 'أدعية جاهزة', icon: HandHeart },
       { id: 'tasbih', label: 'السبحة الإلكترونية', icon: CircleDot },
       { id: 'hadith', label: 'حديث اليوم والأربعون', icon: BookMarked },
@@ -95,7 +120,7 @@ const DESKTOP_NAV: { group: string; items: { id: AppRoute; label: string; icon: 
   },
 ];
 
-const PRIMARY_TAB_IDS = new Set<AppRoute>(['home', 'mushaf', 'adhkar', 'radio', 'more']);
+const PRIMARY_TAB_IDS = new Set<AppRoute>(['home', 'mushaf', 'adhkar', 'prayer', 'more']);
 
 export const AppShell: React.FC<Props> = ({
   route,
@@ -111,20 +136,26 @@ export const AppShell: React.FC<Props> = ({
   const { user } = useAuthSync();
   const showBack = !PRIMARY_TAB_IDS.has(route);
 
+  const isDark = settings?.theme === 'dark';
+
+  const handleToggleTheme = () => {
+    if (!settings || !onUpdateSettings) return;
+    onUpdateSettings({ ...settings, theme: isDark ? 'light' : 'dark' });
+  };
+
   const isMobileTabActive = (id: AppRoute) => {
     if (id === 'more') return route === 'more';
-    if (id === 'radio') return route === 'radio';
+    if (id === 'prayer') return route === 'prayer' || route === 'adhan';
     return route === id;
   };
 
+  const subPageTitle =
+    route !== 'home' && route !== 'adhkar' && title && title !== 'أذكار المسلم' ? title : null;
+
   return (
-    <div className={`min-h-screen flex text-[#1B2B25] dark:text-[#EDE5D2] ${
-      route === 'home' ? 'dark bg-[#091914] text-[#EDE5D2]' : 'bg-[#F7F2E7] dark:bg-[#091914]'
-    }`}>
+    <div className="min-h-screen flex bg-[#F7F2E7] text-[#1B2B25] dark:bg-[#091914] dark:text-[#EDE5D2] transition-colors duration-200">
       {/* Desktop Right RTL Sidebar */}
-      <aside className={`hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:right-0 border-l z-30 ${
-        route === 'home' ? 'bg-[#0D211A] border-[#1B3D31]' : 'bg-[#FFFCF5] dark:bg-[#0D211A] border-[#E5DCC6] dark:border-[#1B3D31]'
-      }`}>
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:right-0 border-l z-30 bg-[#FFFCF5] dark:bg-[#0D211A] border-[#E5DCC6] dark:border-[#1B3D31] transition-colors duration-200">
         <div className="pt-6 pb-4 px-5 flex flex-col items-center border-b border-[#E5DCC6]/70 dark:border-[#1B3D31]">
           <button
             type="button"
@@ -138,7 +169,7 @@ export const AppShell: React.FC<Props> = ({
               className="w-14 h-14 rounded-2xl object-cover shadow-sm ring-1 ring-[#B89348]/35 group-hover:scale-[1.03] transition-transform"
             />
             <span className="font-quran text-sm font-bold text-[#0E3B2E] dark:text-[#DFCFA9] leading-none mt-0.5">
-              ماجد
+              أذكار المسلم
             </span>
           </button>
         </div>
@@ -181,94 +212,62 @@ export const AppShell: React.FC<Props> = ({
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 lg:mr-64">
-        {/* Compact Sticky Top Bar */}
-        <header className={`sticky top-0 z-30 h-14 pt-safe flex items-center justify-between gap-3 px-4 lg:px-6 ${
-          route === 'home'
-            ? 'bg-[#0E3B2E] border-b border-[#2F6B52]'
-            : 'bg-[#F7F2E7]/90 dark:bg-[#091914]/90 backdrop-blur-md border-b border-[#E5DCC6]/80 dark:border-[#1B3D31]'
-        }`}>
-          {route === 'home' ? (
-            <div className="flex w-full items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('home')}
-                  aria-label="الرئيسية"
-                  className="flex shrink-0 flex-col items-center"
-                >
-                  <img
-                    src={APP_ICON_URL}
-                    alt="شعار تطبيق ماجد"
-                    referrerPolicy="no-referrer"
-                    className="h-9 w-9 rounded-xl object-cover ring-1 ring-emerald-300/35"
-                  />
-                  <span className="mt-0.5 font-quran text-[9px] leading-none font-bold text-emerald-200">ماجد</span>
-                </button>
-                <h1 className="truncate whitespace-nowrap text-base font-bold text-white sm:text-lg">الأذكار الكاملة</h1>
-              </div>
-              <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-                <span className="max-w-24 truncate font-calligraphy text-[11px] font-bold leading-none text-[#F5C75B] sm:max-w-none sm:text-base">
-                  {user?.displayName || 'ماجد وحيد'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('account')}
-                  aria-label="الحساب الشخصي"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-[#F7F2E7]"
-                >
-                  <UserCircle2 className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('settings')}
-                  aria-label="الإعدادات"
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-[#08271E]/60 text-[#DFCFA9]"
-                >
-                  <Settings className="h-4.5 w-4.5" />
-                </button>
-              </div>
-            </div>
-          ) : (
-          <>
-          <div className="flex items-center gap-2.5 min-w-0">
-            {showBack ? (
+        {/* Unified Sticky Top Header Bar across all pages */}
+        <header className="sticky top-0 z-30 h-14 pt-safe flex items-center justify-between gap-2 px-3.5 sm:px-4 lg:px-6 bg-[#F7F2E7]/95 dark:bg-[#091914]/95 backdrop-blur-md border-b border-[#E5DCC6]/90 dark:border-[#1B3D31] transition-colors duration-200">
+          <div className="flex items-center gap-2 min-w-0">
+            {showBack && (
               <button
                 type="button"
                 onClick={() => (onBack ? onBack() : onNavigate(route === 'settings' ? 'more' : 'home'))}
                 aria-label="رجوع"
-                className="w-10 h-10 -mr-2 flex items-center justify-center rounded-full hover:bg-[#0E3B2E]/8 dark:hover:bg-white/10 text-[#0E3B2E] dark:text-[#DFCFA9] cursor-pointer shrink-0"
+                className="w-9 h-9 -mr-1.5 flex items-center justify-center rounded-full hover:bg-[#0E3B2E]/8 dark:hover:bg-white/10 text-[#0E3B2E] dark:text-[#DFCFA9] cursor-pointer shrink-0"
               >
                 <ArrowRight className="w-5 h-5" />
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onNavigate('home')}
-                className="lg:hidden flex flex-col items-center justify-center shrink-0 cursor-pointer"
-                aria-label="ماجد الرئيسية"
-              >
-                <img
-                  src={APP_ICON_URL}
-                  alt="ماجد"
-                  referrerPolicy="no-referrer"
-                  className="w-8 h-8 rounded-lg object-cover ring-1 ring-[#B89348]/40"
-                />
-                <span className="font-quran text-[9px] leading-none font-bold text-[#0E3B2E] dark:text-[#DFCFA9] mt-0.5">
-                  ماجد
-                </span>
-              </button>
             )}
-            <h1 className="text-base font-bold text-[#0E3B2E] dark:text-[#F7F2E7] truncate whitespace-nowrap">
-              {title}
-            </h1>
+            <button
+              type="button"
+              onClick={() => onNavigate('home')}
+              className="flex items-center gap-2 shrink-0 cursor-pointer min-w-0"
+              aria-label="أذكار المسلم - الرئيسية"
+            >
+              <img
+                src={APP_ICON_URL}
+                alt="شعار أذكار المسلم"
+                referrerPolicy="no-referrer"
+                className="w-8 h-8 rounded-lg object-cover ring-1 ring-[#B89348]/45 shrink-0"
+              />
+              <h1 className="text-[15px] sm:text-base font-extrabold text-[#0E3B2E] dark:text-[#F7F2E7] whitespace-nowrap truncate">
+                أذكار المسلم
+              </h1>
+            </button>
+            {subPageTitle && (
+              <span className="hidden sm:inline-block text-xs font-semibold text-[#93702C] dark:text-[#DFCFA9]/80 truncate whitespace-nowrap">
+                · {subPageTitle}
+              </span>
+            )}
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {headerRight}
             {!headerRight && (
+              <span className="hidden md:inline-block font-calligraphy text-lg font-bold text-[#93702C] dark:text-[#DFCFA9] whitespace-nowrap leading-none pt-0.5 select-none ml-1">
+                {user?.displayName || 'ماجد وحيد'}
+              </span>
+            )}
+            {settings && onUpdateSettings && (
+              <button
+                type="button"
+                onClick={handleToggleTheme}
+                aria-label={isDark ? 'التبديل إلى الوضع النهاري' : 'التبديل إلى الوضع الليلي'}
+                title={isDark ? 'الوضع النهاري' : 'الوضع الليلي'}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#B89348]/40 bg-[#0E3B2E]/8 text-[#0E3B2E] transition hover:border-[#B89348] hover:bg-[#0E3B2E]/14 dark:border-[#B89348]/45 dark:bg-[#B89348]/15 dark:text-[#E5C158] dark:hover:bg-[#B89348]/25 cursor-pointer"
+              >
+                {isDark ? <Sun className="h-4.5 w-4.5" /> : <Moon className="h-4.5 w-4.5" />}
+              </button>
+            )}
+            {!headerRight && (
               <>
-                <span className="font-calligraphy text-lg sm:text-xl font-bold text-[#93702C] dark:text-[#DFCFA9] whitespace-nowrap leading-none pt-0.5 select-none">
-                  ماجد وحيد
-                </span>
                 {route !== 'account' && (
                   <button
                     type="button"
@@ -295,8 +294,6 @@ export const AppShell: React.FC<Props> = ({
               </>
             )}
           </div>
-          </>
-          )}
         </header>
 
         {/* Scrollable Page Content */}

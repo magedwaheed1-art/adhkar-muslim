@@ -3,10 +3,13 @@ import {
   Bookmark as BookmarkIcon,
   BookOpen,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronsDown,
   Download,
+  Eye,
+  EyeOff,
   Gauge,
   Loader2,
   Minus,
@@ -14,7 +17,6 @@ import {
   Play,
   Plus,
   Repeat,
-  Search,
   Square,
   X,
 } from 'lucide-react';
@@ -104,6 +106,17 @@ interface Props {
   onChangeAutoScrollSpeed: (speed: AutoScrollSpeed) => void;
   // Search
   onOpenSearch: () => void;
+  // Tasmee (memorization hide/reveal)
+  tasmeeOpen: boolean;
+  tasmeeHiddenCount: number;
+  tasmeeFromKey: string;
+  tasmeeToKey: string;
+  onToggleTasmee: () => void;
+  onCloseTasmeePanel: () => void;
+  onChangeTasmeeFrom: (key: string) => void;
+  onChangeTasmeeTo: (key: string) => void;
+  onApplyTasmeeMask: () => void;
+  onRevealAllTasmee: () => void;
 }
 
 function getSurahAndJuz(page: number) {
@@ -168,7 +181,16 @@ export const MushafBottomBar: React.FC<Props> = ({
   isScanMode,
   onToggleAutoScroll,
   onChangeAutoScrollSpeed,
-  onOpenSearch,
+  tasmeeOpen,
+  tasmeeHiddenCount,
+  tasmeeFromKey,
+  tasmeeToKey,
+  onToggleTasmee,
+  onCloseTasmeePanel,
+  onChangeTasmeeFrom,
+  onChangeTasmeeTo,
+  onApplyTasmeeMask,
+  onRevealAllTasmee,
 }) => {
   const [draggingPage, setDraggingPage] = useState<number | null>(null);
   const pagePrimaryInfo = useMemo(() => getSurahAndJuz(page), [page]);
@@ -221,6 +243,36 @@ export const MushafBottomBar: React.FC<Props> = ({
 
   const safeStartAyah = Math.max(1, Math.min(startAyah, selectedSurahMeta.ayahs));
   const safeEndAyah = Math.max(safeStartAyah, Math.min(endAyah, selectedSurahMeta.ayahs));
+
+  // Ordered options strictly matching the ayahs visible on the current page (for Tasmee)
+  const tasmeeAyahOptions = useMemo(() => {
+    const multiSurah = surahsOnPage.length > 1;
+    return pageAyahs.map((a) => {
+      const key = `${a.surahNumber}:${a.numberInSurah}`;
+      const surahName = surahs.find((s) => s.id === a.surahNumber)?.name || '';
+      const shortSurah = surahName.replace(/^سورة\s+/, '');
+      return {
+        key,
+        surahNumber: a.surahNumber,
+        numberInSurah: a.numberInSurah,
+        label: multiSurah ? `${shortSurah} · ${toArabicDigits(a.numberInSurah)}` : toArabicDigits(a.numberInSurah),
+      };
+    });
+  }, [pageAyahs, surahsOnPage.length]);
+
+  const tasmeeFromIdx = useMemo(() => {
+    const idx = tasmeeAyahOptions.findIndex((o) => o.key === tasmeeFromKey);
+    return idx >= 0 ? idx : 0;
+  }, [tasmeeAyahOptions, tasmeeFromKey]);
+
+  const tasmeeToIdx = useMemo(() => {
+    const idx = tasmeeAyahOptions.findIndex((o) => o.key === tasmeeToKey);
+    if (idx >= 0) return Math.max(tasmeeFromIdx, idx);
+    return Math.max(tasmeeFromIdx, tasmeeAyahOptions.length - 1);
+  }, [tasmeeAyahOptions, tasmeeToKey, tasmeeFromIdx]);
+
+  const safeTasmeeFromKey = tasmeeAyahOptions[tasmeeFromIdx]?.key || '';
+  const safeTasmeeToKey = tasmeeAyahOptions[tasmeeToIdx]?.key || '';
 
   const displayPage = draggingPage ?? page;
   const progressPct = ((displayPage - 1) / 603) * 100;
@@ -280,7 +332,7 @@ export const MushafBottomBar: React.FC<Props> = ({
           <div className="flex items-center gap-1.5 text-[10px] font-semibold text-[#DFCFA9] min-w-0">
             <ChevronsDown className="w-3.5 h-3.5 shrink-0 animate-bounce" />
             <span className="truncate">
-              {isScanMode ? 'تقليب تلقائي' : 'تمرير تلقائي'} · {speedLabel}
+              {isScanMode ? 'تمرير عمودي مستمر' : 'تمرير تلقائي'} · {speedLabel}
             </span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
@@ -312,6 +364,120 @@ export const MushafBottomBar: React.FC<Props> = ({
             >
               <X className="w-3 h-3" />
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Compact Tasmee (Memorization Masking) Bar inside Mushaf screen */}
+      {tasmeeOpen && (
+        <div
+          role="region"
+          aria-label="إعدادات إخفاء الآيات للتسميع"
+          className="mx-auto max-w-lg sm:rounded-t-2xl bg-[#08271E]/96 backdrop-blur-md border-t border-x border-[#B89348]/55 text-[#F7F2E7] shadow-2xl"
+        >
+          <div className="px-3 py-2 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <EyeOff className="w-3.5 h-3.5 text-[#DFCFA9] shrink-0" />
+                <span className="text-[11px] font-bold text-[#DFCFA9] truncate">
+                  وضع التسميع واختبار الحفظ
+                </span>
+                {tasmeeHiddenCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#B89348]/25 border border-[#B89348]/50 text-[#DFCFA9] text-[9.5px] font-bold tabular-nums whitespace-nowrap">
+                    مخفية: {toArabicDigits(tasmeeHiddenCount)}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={onCloseTasmeePanel}
+                aria-label="إظهار جميع الآيات وإغلاق وضع التسميع"
+                className="w-6 h-6 rounded-full flex items-center justify-center bg-white/10 hover:bg-white/20 text-[#DFCFA9] cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {tasmeeAyahOptions.length === 0 ? (
+              <div className="text-center text-[11px] text-[#DFCFA9]/80 py-1">
+                جاري تحميل آيات الصفحة الحالية...
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="flex items-center gap-1.5 bg-white/8 border border-[#B89348]/35 rounded-lg px-2 h-8 text-[10.5px]">
+                    <span className="text-[#DFCFA9] font-semibold whitespace-nowrap">
+                      إخفاء من آية:
+                    </span>
+                    <select
+                      aria-label="إخفاء من آية"
+                      value={safeTasmeeFromKey}
+                      onChange={(e) => onChangeTasmeeFrom(e.target.value)}
+                      className="flex-1 min-w-0 bg-transparent text-[#F7F2E7] font-bold text-[11px] outline-none cursor-pointer tabular-nums"
+                    >
+                      {tasmeeAyahOptions.map((opt) => (
+                        <option
+                          key={`tasmee-from-${opt.key}`}
+                          value={opt.key}
+                          className="bg-[#0E3B2E] text-[#F7F2E7]"
+                        >
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="flex items-center gap-1.5 bg-white/8 border border-[#B89348]/35 rounded-lg px-2 h-8 text-[10.5px]">
+                    <span className="text-[#DFCFA9] font-semibold whitespace-nowrap">
+                      إلى آية:
+                    </span>
+                    <select
+                      aria-label="إلى آية"
+                      value={safeTasmeeToKey}
+                      onChange={(e) => onChangeTasmeeTo(e.target.value)}
+                      className="flex-1 min-w-0 bg-transparent text-[#F7F2E7] font-bold text-[11px] outline-none cursor-pointer tabular-nums"
+                    >
+                      {tasmeeAyahOptions.map((opt, idx) => (
+                        <option
+                          key={`tasmee-to-${opt.key}`}
+                          value={opt.key}
+                          disabled={idx < tasmeeFromIdx}
+                          className="bg-[#0E3B2E] text-[#F7F2E7] disabled:text-white/40"
+                        >
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onApplyTasmeeMask}
+                    className="flex-1 h-7 rounded-lg bg-[#B89348] hover:bg-[#c8a153] text-[#08271E] text-[10.5px] font-bold flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all whitespace-nowrap px-2"
+                  >
+                    <EyeOff className="w-3.5 h-3.5" />
+                    <span>{tasmeeHiddenCount > 0 ? 'تحديث الإخفاء' : 'إخفاء الآيات'}</span>
+                  </button>
+
+                  {tasmeeHiddenCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={onRevealAllTasmee}
+                      className="h-7 px-3 rounded-lg bg-white/12 hover:bg-white/20 text-[#DFCFA9] border border-[#B89348]/40 text-[10.5px] font-bold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>إظهار الكل</span>
+                    </button>
+                  )}
+                </div>
+
+                <p className="text-[9.5px] text-[#DFCFA9]/80 text-center leading-tight">
+                  اضغط على أي آية مخفية لإظهارها مؤقتاً، أو اضغط «تسميع» لإغلاق الوضع وإظهار الكل
+                </p>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -402,26 +568,29 @@ export const MushafBottomBar: React.FC<Props> = ({
               </button>
             </div>
 
-            {/* Row 2: Reciter Switcher (Yasser Salama Hadr & Minshawi Murattal only) */}
-            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-white/8 border border-white/10">
-              {(Object.keys(RECITERS) as ReciterId[]).map((rId) => {
-                const active = normalizedReciter === rId;
-                return (
-                  <button
+            {/* Row 2: Single Reciter Dropdown (dark green & gold) */}
+            <div className="relative">
+              <select
+                aria-label="اختيار القارئ"
+                translate="no"
+                value={normalizedReciter}
+                onChange={(e) => onChangeReciter(e.target.value as ReciterId)}
+                className="notranslate w-full h-8 appearance-none rounded-lg border border-[#B89348]/55 bg-[#0E3B2E] pr-3 pl-8 text-[11px] font-bold text-[#DFCFA9] outline-none transition hover:border-[#B89348] focus:border-[#E5C158] cursor-pointer"
+              >
+                {(Object.keys(RECITERS) as ReciterId[]).map((rId) => (
+                  <option
                     key={rId}
-                    type="button"
-                    translate="no"
-                    onClick={() => onChangeReciter(rId)}
-                    className={`notranslate h-6 px-2 rounded-md text-[10px] font-bold cursor-pointer truncate transition-colors ${
-                      active
-                        ? 'bg-[#B89348] text-[#08271E]'
-                        : 'text-[#F7F2E7]/85 hover:bg-white/10'
-                    }`}
+                    value={rId}
+                    className="bg-[#08271E] text-[#F7F2E7] font-semibold"
                   >
                     {RECITERS[rId].shortName}
-                  </button>
-                );
-              })}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#DFCFA9]"
+              />
             </div>
 
             {/* Row 3: Ayah Range Selector (من آية .. إلى آية) across the surah */}
@@ -701,6 +870,14 @@ export const MushafBottomBar: React.FC<Props> = ({
         <span className="text-[9.5px] font-bold text-[#DFCFA9] tabular-nums whitespace-nowrap shrink-0">
           {toArabicDigits(displayPage)}
         </span>
+        <span
+          aria-label={
+            displayPage % 2 === 1 ? 'صفحة يمين في المصحف الورقي' : 'صفحة شمال في المصحف الورقي'
+          }
+          className="text-[9.5px] font-bold text-[#DFCFA9]/95 whitespace-nowrap shrink-0"
+        >
+          {displayPage % 2 === 1 ? 'صفحة يمين ◀' : '▶ صفحة شمال'}
+        </span>
 
         <div className="relative flex-1 h-4 flex items-center">
           {/* Background Track */}
@@ -748,7 +925,7 @@ export const MushafBottomBar: React.FC<Props> = ({
         aria-label="أدوات المصحف الشريف"
         className="relative bg-[#0E3B2E] text-[#F7F2E7] pb-[max(0.2rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.2)]"
       >
-        <div className="max-w-xl mx-auto h-[46px] px-1 grid grid-cols-5 items-center relative">
+        <div className="max-w-xl mx-auto h-[46px] px-2 grid grid-cols-5 items-center relative">
           {/* 1. زر التشغيل الرئيسي — يفتح قائمة مشغل القرآن مباشرة */}
           <button
             type="button"
@@ -823,7 +1000,33 @@ export const MushafBottomBar: React.FC<Props> = ({
             </button>
           </div>
 
-          {/* 4. تمرير تلقائي */}
+          {/* 4. تسميع (إخفاء الآيات لاختبار الحفظ) */}
+          <button
+            type="button"
+            onClick={onToggleTasmee}
+            aria-label={tasmeeOpen || tasmeeHiddenCount > 0 ? 'إغلاق وضع التسميع وإظهار الآيات' : 'فتح وضع التسميع'}
+            aria-pressed={tasmeeOpen || tasmeeHiddenCount > 0}
+            className={`flex flex-col items-center justify-center gap-0.5 h-full cursor-pointer transition-colors ${
+              tasmeeOpen || tasmeeHiddenCount > 0
+                ? 'text-[#DFCFA9]'
+                : 'text-[#F7F2E7]/90 hover:text-[#DFCFA9]'
+            }`}
+          >
+            <div
+              className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${
+                tasmeeOpen || tasmeeHiddenCount > 0
+                  ? 'bg-[#B89348] text-[#08271E]'
+                  : ''
+              }`}
+            >
+              <EyeOff className="w-4 h-4" />
+            </div>
+            <span className="text-[9px] font-semibold leading-none whitespace-nowrap">
+              تسميع
+            </span>
+          </button>
+
+          {/* 5. تمرير تلقائي */}
           <button
             type="button"
             onClick={onToggleAutoScroll}
@@ -841,21 +1044,6 @@ export const MushafBottomBar: React.FC<Props> = ({
             </div>
             <span className="text-[9px] font-semibold leading-none whitespace-nowrap">
               تمرير
-            </span>
-          </button>
-
-          {/* 5. بحث */}
-          <button
-            type="button"
-            onClick={onOpenSearch}
-            aria-label="البحث في القرآن الكريم"
-            className="flex flex-col items-center justify-center gap-0.5 h-full text-[#F7F2E7]/90 hover:text-[#DFCFA9] cursor-pointer transition-colors"
-          >
-            <div className="w-6 h-6 rounded-full flex items-center justify-center">
-              <Search className="w-4 h-4" />
-            </div>
-            <span className="text-[9px] font-semibold leading-none whitespace-nowrap">
-              بحث
             </span>
           </button>
         </div>
