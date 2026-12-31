@@ -6,7 +6,6 @@ import {
   Check,
   ChevronLeft,
   CircleHelp,
-  Compass,
   Info,
   MapPin,
   Moon,
@@ -83,6 +82,67 @@ function getLastPrayer(data: PrayerTimesData, now: Date) {
     ({ key, trackerKey }) => trackerKey && getPrayerTimeInMinutes(data.timings[key]) <= nowMinutes
   );
   return passed.at(-1) ?? PRAYERS[PRAYERS.length - 1];
+}
+
+const HOME_KAABA_LAT = 21.4225;
+const HOME_KAABA_LNG = 39.8262;
+const HOME_CITY_COORDS: Record<string, { lat: number; lng: number }> = {
+  Cairo: { lat: 30.0444, lng: 31.2357 },
+  Alexandria: { lat: 31.2001, lng: 29.9187 },
+  Makkah: { lat: 21.4225, lng: 39.8262 },
+  Madinah: { lat: 24.4672, lng: 39.6112 },
+  Riyadh: { lat: 24.7136, lng: 46.6753 },
+  Jeddah: { lat: 21.4858, lng: 39.1925 },
+  Dubai: { lat: 25.2048, lng: 55.2708 },
+  'Abu Dhabi': { lat: 24.4539, lng: 54.3773 },
+  Doha: { lat: 25.2854, lng: 51.531 },
+  'Kuwait City': { lat: 29.3759, lng: 47.9774 },
+  Amman: { lat: 31.9454, lng: 35.9284 },
+  Jerusalem: { lat: 31.7683, lng: 35.2137 },
+  Baghdad: { lat: 33.3152, lng: 44.3661 },
+  Beirut: { lat: 33.8938, lng: 35.5018 },
+  Damascus: { lat: 33.5138, lng: 36.2765 },
+  Rabat: { lat: 34.0209, lng: -6.8416 },
+  Algiers: { lat: 36.7538, lng: 3.0588 },
+  Tunis: { lat: 36.8065, lng: 10.1815 },
+  Khartoum: { lat: 15.5007, lng: 32.5599 },
+  Istanbul: { lat: 41.0082, lng: 28.9784 },
+  London: { lat: 51.5072, lng: -0.1276 },
+  Paris: { lat: 48.8566, lng: 2.3522 },
+  Berlin: { lat: 52.52, lng: 13.405 },
+  'New York': { lat: 40.7128, lng: -74.006 },
+};
+
+function calcHomeQiblaBearing(lat: number, lng: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const toDeg = (rad: number) => (rad * 180) / Math.PI;
+  const phi1 = toRad(lat);
+  const phi2 = toRad(HOME_KAABA_LAT);
+  const dLambda = toRad(HOME_KAABA_LNG - lng);
+  const y = Math.sin(dLambda);
+  const x = Math.cos(phi1) * Math.tan(phi2) - Math.sin(phi1) * Math.cos(dLambda);
+  return (toDeg(Math.atan2(y, x)) + 360) % 360;
+}
+
+function getDateParts(date: Date, locale: string) {
+  const parts = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).formatToParts(date);
+  return {
+    day: parts.find((p) => p.type === 'day')?.value ?? '',
+    month: parts.find((p) => p.type === 'month')?.value ?? '',
+    year: parts.find((p) => p.type === 'year')?.value ?? '',
+  };
+}
+
+function getQiblaQuadrant(angle: number): { startLabel: string; endLabel: string; percent: number } {
+  const normalized = ((angle % 360) + 360) % 360;
+  if (normalized < 90) return { startLabel: 'N', endLabel: 'E', percent: (normalized / 90) * 100 };
+  if (normalized < 180) return { startLabel: 'E', endLabel: 'S', percent: ((normalized - 90) / 90) * 100 };
+  if (normalized < 270) return { startLabel: 'S', endLabel: 'W', percent: ((normalized - 180) / 90) * 100 };
+  return { startLabel: 'W', endLabel: 'N', percent: ((normalized - 270) / 90) * 100 };
 }
 
 function CardHeading({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
@@ -190,17 +250,21 @@ export const HomeView: React.FC<Props> = ({ settings, onNavigate }) => {
   const nextPrayer = prayerTimes ? getNextPrayer(prayerTimes.timings) : null;
   void tick;
 
-  const gregorianDate = new Intl.DateTimeFormat('ar-EG', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(now);
-  const hijriDate = new Intl.DateTimeFormat('ar-EG-u-ca-islamic-umalqura', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(now);
   const weekday = new Intl.DateTimeFormat('ar-EG', { weekday: 'long' }).format(now);
+  const hijriParts = useMemo(() => getDateParts(now, 'ar-EG-u-ca-islamic-umalqura-nu-latn'), [now]);
+  const gregorianParts = useMemo(() => getDateParts(now, 'ar-EG-u-nu-latn'), [now]);
+  const qiblaCoords = useMemo(
+    () => settings.coords ?? HOME_CITY_COORDS[settings.city] ?? HOME_CITY_COORDS.Cairo,
+    [settings.coords, settings.city]
+  );
+  const qiblaAngle = useMemo(
+    () => Math.round(calcHomeQiblaBearing(qiblaCoords.lat, qiblaCoords.lng)),
+    [qiblaCoords.lat, qiblaCoords.lng]
+  );
+  const qiblaQuadrant = useMemo(() => getQiblaQuadrant(qiblaAngle), [qiblaAngle]);
+  const lastPrayer = prayerTimes ? getLastPrayer(prayerTimes, now) : null;
+  const lastPrayerTrackerKey = lastPrayer?.trackerKey;
+  const lastPrayerStatus = lastPrayerTrackerKey ? entry[lastPrayerTrackerKey] : undefined;
 
   const openTask = (task: (typeof tasks)[number]) => {
     if (task.route === 'adhkar') onNavigate('adhkar', { adhkarCat: task.category });
@@ -246,65 +310,162 @@ export const HomeView: React.FC<Props> = ({ settings, onNavigate }) => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <section className="rounded-[24px] border border-white/10 bg-[#10251D] p-4 shadow-[0_14px_40px_rgba(0,0,0,.16)]">
-          <div className="flex items-center justify-between gap-3">
-            <button type="button" onClick={() => onNavigate('qibla')} className="flex min-h-14 flex-1 items-center gap-3 rounded-2xl border border-emerald-300/10 bg-[#0C1D17] px-3 text-right transition hover:border-emerald-300/25">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-400/10 text-emerald-300">
-                <Compass className="h-5 w-5" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-xs font-semibold text-[#E9EEE9]">
-                  {prayerTimes ? `هل صليت ${getLastPrayer(prayerTimes, now).label} في وقتها؟` : 'متابعة الصلاة'}
-                </span>
-                <span className="mt-2 flex items-center gap-1.5" aria-hidden="true">
-                  <span className="h-1 flex-1 rounded-full bg-emerald-400/50" />
-                  <span className="relative h-2 w-2 rounded-full bg-emerald-300 shadow-[0_0_10px_rgba(110,231,183,.9)]" />
-                  <span className="h-1 flex-1 rounded-full bg-white/10" />
-                </span>
-              </span>
-              <ArrowLeft className="h-4 w-4 shrink-0 text-emerald-200/70" />
-            </button>
-            {prayerTimes && getLastPrayer(prayerTimes, now).trackerKey && (
-              <div className="flex gap-1.5">
-                {[
-                  { value: true, label: 'نعم، صليت', icon: Check, color: 'text-emerald-300 hover:bg-emerald-400/15' },
-                  { value: false, label: 'لم أصلّ', icon: X, color: 'text-rose-300 hover:bg-rose-400/15' },
-                ].map(({ value, label, icon: Icon, color }) => (
-                  <button
-                    key={label}
-                    type="button"
-                    aria-label={label}
-                    onClick={() => {
-                      const prayer = getLastPrayer(prayerTimes, now);
-                      if (prayer.trackerKey) updateTracker({ [prayer.trackerKey]: value });
-                    }}
-                    className={`flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#0C1D17] transition ${color}`}
-                  >
-                    <Icon className="h-4 w-4" />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          <button type="button" onClick={() => onNavigate('prayer')} className="mt-3 flex w-full items-center gap-1.5 text-[11px] text-[#95A99D]">
-            <MapPin className="h-3.5 w-3.5 text-emerald-300" />
-            {settings.useGps ? 'موقعك الحالي' : settings.cityLabel}
-            <span className="mr-auto text-emerald-200">المواقيت <ChevronLeft className="inline h-3.5 w-3.5" /></span>
-          </button>
-        </section>
+      {/* 1. Daily Stories Strip directly under header */}
+      <DailyStoriesStrip />
 
-        <section className="flex items-center justify-between gap-4 rounded-[24px] border border-white/10 bg-[#10251D] p-4 shadow-[0_14px_40px_rgba(0,0,0,.16)]">
-          <div>
-            <p className="text-xs font-medium text-[#9BAFA3]">{weekday}</p>
-            <p className="mt-1 font-bold text-[#F5F5EF]">{hijriDate} هـ</p>
-            <p className="mt-1 text-[11px] text-[#95A99D]">{gregorianDate} م</p>
+      {/* 2. Compact Two-Column Dashboard Card (#1A3326) */}
+      <section
+        aria-label="التاريخ واتجاه القبلة ومتابعة الصلاة"
+        className="rounded-[28px] border border-white/[0.06] bg-[#1A3326] p-3.5 text-[#D9F2E4] shadow-[0_14px_38px_rgba(15,29,22,0.28)] sm:p-5"
+      >
+        <div className="grid grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] items-stretch gap-3 sm:gap-5">
+          {/* Right Half (RTL): Darker Date Card (#0F1D16) */}
+          <div className="flex flex-col items-center justify-center rounded-[22px] bg-[#0F1D16] px-3 py-4 text-center sm:px-5 sm:py-5">
+            <p className="font-['Aref_Ruqaa',serif] text-[30px] font-bold leading-tight text-[#D9F2E4] sm:text-[42px]">
+              {weekday}
+            </p>
+            <div className="my-3 h-px w-full bg-white/15 sm:my-3.5" />
+            <div className="grid w-full grid-cols-[1fr_auto_1fr] items-stretch gap-1.5 text-center sm:gap-3">
+              {/* Hijri Column (Right in RTL) */}
+              <div className="flex min-w-0 flex-col items-center justify-between gap-1.5">
+                <p className="truncate text-xs font-medium text-[#D9F2E4]/95 sm:text-sm">
+                  {hijriParts.month}
+                </p>
+                <p className="text-xl font-extrabold leading-none text-[#D9F2E4] tabular-nums sm:text-2xl">
+                  {hijriParts.day}
+                </p>
+                <p className="text-sm font-medium leading-none text-[#D9F2E4]/90 tabular-nums sm:text-base">
+                  {hijriParts.year}
+                </p>
+              </div>
+              <div className="w-px bg-white/15" aria-hidden="true" />
+              {/* Gregorian Column (Left in RTL) */}
+              <div className="flex min-w-0 flex-col items-center justify-between gap-1.5">
+                <p className="truncate text-xs font-medium text-[#D9F2E4]/95 sm:text-sm">
+                  {gregorianParts.month}
+                </p>
+                <p className="text-xl font-extrabold leading-none text-[#D9F2E4] tabular-nums sm:text-2xl">
+                  {gregorianParts.day}
+                </p>
+                <p className="text-sm font-medium leading-none text-[#D9F2E4]/90 tabular-nums sm:text-base">
+                  {gregorianParts.year}
+                </p>
+              </div>
+            </div>
           </div>
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-emerald-300/15 bg-emerald-300/5 text-2xl font-bold text-emerald-200">
-            {toArabicDigits(now.getDate())}
+
+          {/* Left Half (RTL): Qibla Compass Bar (Top) + Prayer Tracking (Bottom) */}
+          <div className="flex min-w-0 flex-col justify-between gap-3 py-1 sm:gap-4">
+            {/* Top: Simplified Horizontal Qibla Compass Arc */}
+            <button
+              type="button"
+              onClick={() => onNavigate('qibla')}
+              aria-label={`اتجاه القبلة ${qiblaAngle} درجة — افتح البوصلة`}
+              className="group relative flex w-full flex-col pt-3 pb-0.5 text-center transition hover:opacity-90"
+              dir="ltr"
+            >
+              <div className="relative h-8 w-full">
+                {/* Curved horizon arc with ticks */}
+                <svg
+                  viewBox="0 0 200 28"
+                  preserveAspectRatio="none"
+                  className="h-full w-full overflow-visible"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M 6 20 Q 100 10 194 20"
+                    fill="none"
+                    stroke="rgba(217,242,228,0.28)"
+                    strokeWidth="1.2"
+                  />
+                  <line x1="6" y1="20" x2="6" y2="8" stroke="rgba(217,242,228,0.38)" strokeWidth="1.2" />
+                  <line x1="53" y1="16" x2="53" y2="8" stroke="rgba(217,242,228,0.32)" strokeWidth="1.1" />
+                  <line x1="100" y1="15" x2="100" y2="6" stroke="rgba(217,242,228,0.38)" strokeWidth="1.2" />
+                  <line x1="147" y1="16" x2="147" y2="8" stroke="rgba(217,242,228,0.32)" strokeWidth="1.1" />
+                  <line x1="194" y1="20" x2="194" y2="8" stroke="rgba(217,242,228,0.38)" strokeWidth="1.2" />
+                </svg>
+
+                {/* Kaaba Marker + Orange/Gold Needle */}
+                <div
+                  className="pointer-events-none absolute -top-3 flex -translate-x-1/2 flex-col items-center transition-all duration-500 group-hover:scale-105"
+                  style={{ left: `${Math.max(12, Math.min(88, qiblaQuadrant.percent))}%` }}
+                >
+                  <svg
+                    width="19"
+                    height="19"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
+                    className="drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
+                  >
+                    <path d="M4 7.2L12 3.5L20 7.2V16.8L12 20.5L4 16.8V7.2Z" fill="#E8F5EE" />
+                    <path d="M4 10.2L12 13.8L20 10.2" stroke="#1A3326" strokeWidth="2.1" />
+                    <path d="M12 13.8V20.5" stroke="#1A3326" strokeOpacity="0.35" strokeWidth="1.1" />
+                    <rect x="6.5" y="12.2" width="2.5" height="3.2" rx="0.4" fill="#1A3326" />
+                  </svg>
+                  <span className="-mt-0.5 h-8 w-[3px] rounded-full bg-[#F26522] shadow-[0_0_8px_rgba(242,101,34,0.6)]" />
+                </div>
+              </div>
+
+              <div className="mt-1 flex items-center justify-between px-1 text-[11px] font-bold tracking-wide text-[#D9F2E4]/90 sm:text-xs">
+                <span>{qiblaQuadrant.startLabel}</span>
+                <span>{qiblaQuadrant.endLabel}</span>
+              </div>
+            </button>
+
+            {/* Bottom: Prayer Tracking Question + Two Wide Pill Buttons */}
+            <div className="flex flex-col justify-end gap-3 sm:gap-3.5">
+              <p className="text-right text-[18px] font-bold leading-[1.35] text-[#D9F2E4] sm:text-[22px]">
+                {lastPrayer ? `هل صليت ${lastPrayer.label}` : 'هل صليت الصلاة'}
+                <br />
+                في وقتها؟
+              </p>
+
+              <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                {/* Right button in RTL: Green check */}
+                <button
+                  type="button"
+                  aria-label="نعم، صليت في وقتها"
+                  aria-pressed={lastPrayerStatus === true}
+                  disabled={!lastPrayerTrackerKey}
+                  onClick={() => {
+                    if (lastPrayerTrackerKey) {
+                      updateTracker({ [lastPrayerTrackerKey]: true });
+                    }
+                  }}
+                  className={`flex h-11 w-full items-center justify-center rounded-full border bg-[#121A16] transition active:scale-[0.97] disabled:opacity-50 sm:h-12 ${
+                    lastPrayerStatus === true
+                      ? 'border-[#4ADE80]/70 ring-1 ring-[#4ADE80]/40'
+                      : 'border-white/[0.06] hover:border-[#4ADE80]/40'
+                  }`}
+                >
+                  <Check className="h-5 w-5 stroke-[2.8] text-[#4ADE80]" />
+                </button>
+
+                {/* Left button in RTL: Red cross */}
+                <button
+                  type="button"
+                  aria-label="لم أصلّ في وقتها"
+                  aria-pressed={lastPrayerStatus === false}
+                  disabled={!lastPrayerTrackerKey}
+                  onClick={() => {
+                    if (lastPrayerTrackerKey) {
+                      updateTracker({ [lastPrayerTrackerKey]: false });
+                    }
+                  }}
+                  className={`flex h-11 w-full items-center justify-center rounded-full border bg-[#121A16] transition active:scale-[0.97] disabled:opacity-50 sm:h-12 ${
+                    lastPrayerStatus === false
+                      ? 'border-[#EF4444]/70 ring-1 ring-[#EF4444]/40'
+                      : 'border-white/[0.06] hover:border-[#EF4444]/40'
+                  }`}
+                >
+                  <X className="h-5 w-5 stroke-[2.8] text-[#EF4444]" />
+                </button>
+              </div>
+            </div>
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
 
       <section className="rounded-[26px] border border-emerald-300/15 bg-gradient-to-br from-[#13392A] to-[#10271E] p-4 shadow-[0_16px_42px_rgba(0,0,0,.18)] sm:p-5">
         <div className="flex items-start justify-between gap-3">
@@ -508,8 +669,6 @@ export const HomeView: React.FC<Props> = ({ settings, onNavigate }) => {
         <p className="text-xs leading-7 text-[#C5D1C8]">{story.text}</p>
         <p className="mt-2 text-[10px] text-[#91A79A]">{story.reference}</p>
       </section>
-
-      <DailyStoriesStrip />
 
       {breathing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="breathing-title">
