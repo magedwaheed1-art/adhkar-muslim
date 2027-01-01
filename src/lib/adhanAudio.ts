@@ -25,7 +25,7 @@ export const ADHAN_TRACKS: AdhanTrack[] = [
     title: 'الأذان الكامل',
     reciter: 'تسجيل بشري مرخّص CC0',
     subtitle: 'تسجيل أذان بشري — مضمّن داخل التطبيق ويعمل دون إنترنت',
-    url: '/audio/adhan-full.mp3',
+    url: './audio/adhan-full.mp3',
     durationSec: 154,
     approxSizeBytes: 1848887,
     approxSizeLabel: 'مضمّن في التطبيق',
@@ -46,7 +46,7 @@ export const ADHAN_TRACKS: AdhanTrack[] = [
     title: 'أذان مختصر — الله أكبر الله أكبر',
     reciter: 'تسجيل بشري مرخّص CC0',
     subtitle: 'مطلع الأذان — مضمّن داخل التطبيق ويعمل دون إنترنت',
-    url: '/audio/adhan-short.mp3',
+    url: './audio/adhan-short.mp3',
     durationSec: 16.8,
     approxSizeBytes: 202546,
     approxSizeLabel: 'مضمّن في التطبيق',
@@ -61,7 +61,7 @@ let prayerAdhanAudio: HTMLAudioElement | null = null;
 
 function resolveAbsoluteUrl(relativePath: string): string {
   if (typeof window === 'undefined') return relativePath;
-  return new URL(relativePath, window.location.origin).href;
+  return new URL(relativePath, document.baseURI).href;
 }
 
 export function getAdhanTrack(type: AdhanType): AdhanTrack {

@@ -288,10 +288,13 @@ function AppContent() {
 
   useEffect(() => {
     if (!isNativeAndroid()) return;
-    void setFloatingDhikrEnabled(settings.dhikrBubbleEnabled).catch((error) => {
+    void setFloatingDhikrEnabled(
+      settings.dhikrBubbleEnabled,
+      settings.dhikrBubbleIntervalMs
+    ).catch((error) => {
       console.error('Could not synchronize the native floating dhikr service.', error);
     });
-  }, [settings.dhikrBubbleEnabled]);
+  }, [settings.dhikrBubbleEnabled, settings.dhikrBubbleIntervalMs]);
 
   // Real Web Notification + Periodic Short Dhikr + Fasting + Salawat Voice Scheduler
   useEffect(() => {

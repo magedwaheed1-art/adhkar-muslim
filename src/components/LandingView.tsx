@@ -4,12 +4,14 @@ import {
   BookOpen,
   Check,
   Clock,
+  Copy,
   Download,
   Home,
   Library,
   Menu,
   Moon,
   MoreHorizontal,
+  Plus,
   ScrollText,
   Share2,
   ShieldCheck,
@@ -94,6 +96,8 @@ export const LandingView: React.FC<Props> = ({
   const [tick, setTick] = useState(0);
   const [copiedShare, setCopiedShare] = useState(false);
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
+  const [copiedIosLink, setCopiedIosLink] = useState(false);
+  const [copyIosLinkFailed, setCopyIosLinkFailed] = useState(false);
 
   const isDark = settings.theme === 'dark';
 
@@ -136,6 +140,46 @@ export const LandingView: React.FC<Props> = ({
     }
   };
 
+  const handleCopyIosLink = async () => {
+    const appUrl = `${window.location.origin}${window.location.pathname}`;
+    const copyWithFallback = () => {
+      const input = document.createElement('textarea');
+      input.value = appUrl;
+      input.setAttribute('readonly', '');
+      input.style.position = 'fixed';
+      input.style.opacity = '0';
+      document.body.appendChild(input);
+      let copied = false;
+      try {
+        input.focus();
+        input.select();
+        copied = document.execCommand('copy');
+      } finally {
+        document.body.removeChild(input);
+      }
+      if (!copied) throw new Error('Clipboard copy was not available.');
+    };
+
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(appUrl);
+        } catch {
+          copyWithFallback();
+        }
+      } else {
+        copyWithFallback();
+      }
+      setCopiedIosLink(true);
+      setCopyIosLinkFailed(false);
+      window.setTimeout(() => setCopiedIosLink(false), 2200);
+    } catch (error) {
+      console.error('Could not copy the app link for iOS installation.', error);
+      setCopiedIosLink(false);
+      setCopyIosLinkFailed(true);
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F2E7] text-[#1B2B25] dark:bg-[#091914] dark:text-[#EDE5D2] transition-colors duration-200">
       {/* Top Bar: App Icon + Name on Right (RTL start), Menu ☰ + Theme on Left (RTL end) */}
@@ -148,7 +192,7 @@ export const LandingView: React.FC<Props> = ({
             className="flex items-center gap-2.5 cursor-pointer min-w-0"
           >
             <img
-              src="/pwa-192x192.png"
+              src="./pwa-192x192.png"
               alt="شعار الماجد أذكار وقرآن"
               referrerPolicy="no-referrer"
               className="w-10 h-10 rounded-xl object-cover ring-1 ring-[#B89348]/50 shadow-sm shrink-0"
@@ -387,7 +431,7 @@ export const LandingView: React.FC<Props> = ({
             <div className="flex items-center justify-between pb-4 border-b border-[#E5DCC6] dark:border-[#1E4739]">
               <div className="flex items-center gap-2.5">
                 <img
-                  src="/pwa-192x192.png"
+                  src="./pwa-192x192.png"
                   alt="شعار الماجد أذكار وقرآن"
                   referrerPolicy="no-referrer"
                   className="w-9 h-9 rounded-xl object-cover ring-1 ring-[#B89348]/50"
@@ -471,7 +515,7 @@ export const LandingView: React.FC<Props> = ({
                   إضافة ماجد إلى الشاشة الرئيسية
                 </h2>
                 <p className="mt-1 text-sm text-[#5C6B63] dark:text-[#9CB0A6]">
-                  افتح هذا الموقع في متصفح Safari على الآيفون:
+                  اتبع هذه الخطوات في Safari لإضافة التطبيق إلى شاشتك:
                 </p>
               </div>
               <button
@@ -486,17 +530,29 @@ export const LandingView: React.FC<Props> = ({
             <ol className="space-y-3 text-sm leading-relaxed">
               <li className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0E3B2E] text-xs font-bold text-[#DFCFA9]">١</span>
-                <span>اضغط زر المشاركة <Share2 className="inline h-4 w-4 align-[-3px]" /> أسفل الشاشة (أو أعلى الشاشة).</span>
+                <span>افتح رابط التطبيق في متصفح Safari <Smartphone className="inline h-4 w-4 align-[-3px]" />.</span>
               </li>
               <li className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0E3B2E] text-xs font-bold text-[#DFCFA9]">٢</span>
-                <span>مرّر القائمة واختر «إضافة إلى الشاشة الرئيسية».</span>
+                <span>اضغط زر المشاركة <Share2 className="inline h-4 w-4 align-[-3px]" /> ⬆️ بالأسفل.</span>
               </li>
               <li className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0E3B2E] text-xs font-bold text-[#DFCFA9]">٣</span>
-                <span>اضغط «إضافة»؛ سيظهر التطبيق على شاشتك الرئيسية.</span>
+                <span>اختر «إضافة إلى الشاشة الرئيسية» <Plus className="inline h-4 w-4 align-[-3px]" />.</span>
               </li>
             </ol>
+            <button
+              type="button"
+              onClick={() => void handleCopyIosLink()}
+              className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0E3B2E] px-4 text-sm font-bold text-[#F7F2E7] hover:bg-[#144C3B]"
+            >
+              {copiedIosLink ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              {copiedIosLink
+                ? 'تم نسخ رابط التطبيق'
+                : copyIosLinkFailed
+                  ? 'تعذر النسخ، حاول مرة أخرى'
+                  : 'نسخ رابط التطبيق'}
+            </button>
             <p className="mt-4 rounded-xl bg-[#F7F2E7] p-3 text-xs leading-relaxed text-[#5C6B63] dark:bg-[#091914] dark:text-[#9CB0A6]">
               يجب تنفيذ هذه الخطوات من Safari؛ لا يتوفر خيار الإضافة في بعض المتصفحات الأخرى.
             </p>

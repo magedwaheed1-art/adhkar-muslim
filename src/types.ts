@@ -141,6 +141,7 @@ export interface AppSettings {
   khatmaTargetDays: number;
   keepScreenOn: boolean;
   dhikrBubbleEnabled: boolean;
+  dhikrBubbleIntervalMs: number;
   city: string;
   country: string;
   cityLabel: string;

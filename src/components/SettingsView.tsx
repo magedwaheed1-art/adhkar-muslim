@@ -149,7 +149,7 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
           return;
         }
       }
-      await setFloatingDhikrEnabled(enabled);
+      await setFloatingDhikrEnabled(enabled, settings.dhikrBubbleIntervalMs);
       onUpdateSettings({ ...settings, dhikrBubbleEnabled: enabled });
       setNotifMessage(enabled ? 'تم تشغيل فقاعة الذكر العائمة.' : 'تم إيقاف فقاعة الذكر العائمة.');
     } catch (error) {
@@ -786,12 +786,12 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
               </label>
             </div>
 
-            {/* Floating Dhikr Bubble every 30s + Overlay Permission Request (#57) */}
+            {/* Floating Dhikr Bubble + Overlay Permission Request */}
             <div className="pt-3 border-t border-[#E5DCC6]/70 dark:border-[#1E4739] space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-[#93702C] dark:text-[#DFCFA9]">
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>فقاعة الذكر كل ٣٠ ثانية</span>
+                  <span>فقاعة الذكر العائمة</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -820,7 +820,7 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
                 <div>
                   <div className="text-sm">تشغيل فقاعة الذكر العائمة</div>
                   <div className="text-[11px] text-[#5C6B63] dark:text-[#8DA399] leading-relaxed">
-                    تظهر كل ٣٠ ثانية بذكر قصير (مثل سبحان الله والحمد لله) وتختفي تلقائيًا، وعند منح إذن الإشعارات والظهور تظهر فوق التطبيقات.
+                    تظهر بذكر قصير وتتلاشى خلال ثانيتين، ثم تختفي حتى موعد الظهور التالي.
                   </div>
                 </div>
                 <input
@@ -831,13 +831,33 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
                 />
               </label>
 
+              <label className="flex items-center justify-between gap-3 text-sm">
+                <span>مدة الاختفاء بين مرات الظهور</span>
+                <select
+                  value={settings.dhikrBubbleIntervalMs}
+                  onChange={(event) =>
+                    onUpdateSettings({
+                      ...settings,
+                      dhikrBubbleIntervalMs: Number(event.target.value),
+                    })
+                  }
+                  className="min-h-9 rounded-lg border border-[#E5DCC6] bg-[#FFFCF5] px-2 text-xs font-semibold text-[#0E3B2E] dark:border-[#1E4739] dark:bg-[#091914] dark:text-[#DFCFA9]"
+                >
+                  <option value={3000}>٣ ثوانٍ</option>
+                  <option value={30000}>٣٠ ثانية</option>
+                  <option value={60000}>دقيقة واحدة</option>
+                  <option value={300000}>٥ دقائق</option>
+                  <option value={900000}>١٥ دقيقة</option>
+                </select>
+              </label>
+
               {overlayPromptOpen && (
                 <div className="p-3.5 rounded-2xl bg-[#F7F2E7] dark:bg-[#091914] border border-[#B89348]/70 space-y-2.5">
                   <div className="text-xs font-bold text-[#0E3B2E] dark:text-[#DFCFA9]">
                     طلب إذن الظهور فوق التطبيقات والتنبيهات العائمة
                   </div>
                   <p className="text-[11px] text-[#5C6B63] dark:text-[#C8D3CD] leading-relaxed">
-                    لتظهر فقاعة الذكر فوق التطبيقات الأخرى وعلى شاشة الهاتف الرئيسية كل ٣٠ ثانية:
+                    لتظهر فقاعة الذكر فوق التطبيقات الأخرى وعلى شاشة الهاتف الرئيسية:
                     منح إذن الإشعارات هنا، وفي إعدادات الهاتف فعّل خيار «الظهور أمام التطبيقات الأخرى» لتطبيق أذكار للمسلم.
                   </p>
                   <div className="flex flex-wrap items-center gap-2">

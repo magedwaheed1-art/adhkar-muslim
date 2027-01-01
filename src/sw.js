@@ -54,6 +54,18 @@ function isStaticMediaOrFont(url) {
   );
 }
 
+function isRemoteAdhanAudio(url) {
+  const host = url.hostname.toLowerCase();
+  const knownHost =
+    host === 'islamcan.com' ||
+    host.endsWith('.islamcan.com') ||
+    host === 'prayertime.live' ||
+    host.endsWith('.prayertime.live') ||
+    host === 'archive.org' ||
+    host.endsWith('.archive.org');
+  return knownHost && url.pathname.toLowerCase().endsWith('.mp3');
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -63,6 +75,42 @@ self.addEventListener('fetch', (event) => {
 
   // Strictly bypass Service Worker cache for all API requests
   if (isApiRequest(url)) {
+    return;
+  }
+
+  if (isRemoteAdhanAudio(url)) {
+    const cachedAudioResponse = caches.open(STATIC_MEDIA_CACHE).then(async (cache) => {
+      const cached = await cache.match(url.href);
+      if (cached) {
+        return {
+          response: cached,
+          cache,
+          cacheResponsePromise: null,
+          shouldCache: false,
+        };
+      }
+
+      const response = await fetch(request);
+      const cacheResponsePromise = request.headers.has('range')
+        ? fetch(new Request(url.href, { mode: 'no-cors' }))
+        : Promise.resolve(response.clone());
+      return { response, cache, cacheResponsePromise, shouldCache: true };
+    });
+
+    event.respondWith(cachedAudioResponse.then(({ response }) => response));
+    event.waitUntil(
+      cachedAudioResponse
+        .then(async ({ cache, cacheResponsePromise, shouldCache }) => {
+          if (!shouldCache) return;
+          const cacheableResponse = await cacheResponsePromise;
+          if (cacheableResponse.ok || cacheableResponse.type === 'opaque') {
+            await cache.put(url.href, cacheableResponse);
+          }
+        })
+        .catch((error) => {
+          console.warn('Could not cache the remote Adhan recording for offline playback.', error);
+        })
+    );
     return;
   }
 

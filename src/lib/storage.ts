@@ -45,6 +45,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   khatmaTargetDays: 30,
   keepScreenOn: false,
   dhikrBubbleEnabled: false,
+  dhikrBubbleIntervalMs: 30000,
   city: 'Cairo',
   country: 'Egypt',
   cityLabel: 'القاهرة، مصر',
