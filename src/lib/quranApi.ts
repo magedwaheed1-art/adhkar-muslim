@@ -17,6 +17,13 @@ export const YASSER_SALAMA_MURATTAL_REF_BASE =
   'https://cdn.mp3quran.net/audio/yasser-salama/r1/';
 export const YASSER_SALAMA_API_BASE =
   `https://api.mp3quran.net/v4/recitations/${YASSER_SALAMA_RECITATION_CODE}/surahs/`;
+const EVERYAYAH_RECITER_PATHS: Partial<Record<ReciterId, string>> = {
+  minshawi_murattal: 'Minshawy_Murattal_128kbps',
+  husary_murattal: 'Husary_128kbps',
+  husary_muallim: 'Husary_Muallim_128kbps',
+  alafasy: 'Alafasy_128kbps',
+  maher_almuaiqly: 'Maher_AlMuaiqly_128kbps',
+};
 
 export interface AyahTimingMs {
   ayah: number;
@@ -60,10 +67,50 @@ export const RECITERS: Record<
     cacheName: MINSHAWI_AUDIO_CACHE_NAME,
     fullSurahOnly: false,
   },
+  husary_murattal: {
+    id: 'husary_murattal',
+    name: 'الشيخ محمود خليل الحصري',
+    shortName: 'الحصري (مرتل)',
+    style: 'المصحف المرتل',
+    subtitle: 'رواية حفص عن عاصم · تلاوة الحصري المرتلة',
+    cacheName: 'husary-murattal-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
+  husary_muallim: {
+    id: 'husary_muallim',
+    name: 'الشيخ محمود خليل الحصري',
+    shortName: 'الحصري (المعلم)',
+    style: 'المصحف المعلم',
+    subtitle: 'رواية حفص عن عاصم · المصحف المعلم للحصري',
+    cacheName: 'husary-muallim-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
+  alafasy: {
+    id: 'alafasy',
+    name: 'الشيخ مشاري العفاسي',
+    shortName: 'مشاري العفاسي',
+    style: 'تلاوة مرتلة',
+    subtitle: 'رواية حفص عن عاصم · تلاوة الشيخ مشاري العفاسي',
+    cacheName: 'alafasy-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
+  maher_almuaiqly: {
+    id: 'maher_almuaiqly',
+    name: 'الشيخ ماهر المعيقلي',
+    shortName: 'ماهر المعيقلي',
+    style: 'تلاوة مرتلة',
+    subtitle: 'رواية حفص عن عاصم · تلاوة الشيخ ماهر المعيقلي',
+    cacheName: 'maher-almuaiqly-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
 };
 
 export function normalizeReciterId(id?: string | null): ReciterId {
   if (id === 'minshawi_murattal') return 'minshawi_murattal';
+  if (id === 'husary_murattal') return 'husary_murattal';
+  if (id === 'husary_muallim') return 'husary_muallim';
+  if (id === 'alafasy') return 'alafasy';
+  if (id === 'maher_almuaiqly') return 'maher_almuaiqly';
   return 'yasser-salama';
 }
 
@@ -379,8 +426,9 @@ export function getReciterAyahUrl(
 ): string {
   const s = String(Math.min(114, Math.max(1, surahNumber))).padStart(3, '0');
   const a = String(Math.max(1, ayahNumber)).padStart(3, '0');
-  if (reciter === 'minshawi_murattal') {
-    return `https://everyayah.com/data/Minshawy_Murattal_128kbps/${s}${a}.mp3`;
+  const path = EVERYAYAH_RECITER_PATHS[reciter];
+  if (path) {
+    return `https://everyayah.com/data/${path}/${s}${a}.mp3`;
   }
   return getReciterSurahUrl(surahNumber, 'yasser-salama');
 }
