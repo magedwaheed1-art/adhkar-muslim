@@ -28,11 +28,15 @@ jobs:
           npm install --legacy-peer-deps
           npm run build
 
-      - name: Setup Android App Name & Widgets
+            - name: Setup Android App Name & Widgets
         run: |
           npx cap add android
           npx cap sync android
+          mkdir -p android/app/src/main/res/raw
+          cp public/audio/adhan-full.mp3 android/app/src/main/res/raw/adhan_full.mp3
+          cp public/audio/adhan-short.mp3 android/app/src/main/res/raw/adhan_short.mp3
           node setup-app.js
+
 
       - name: Build APK
         run: |
