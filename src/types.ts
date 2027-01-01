@@ -1,10 +1,23 @@
 export type ReciterId =
   | 'yasser-salama'
   | 'minshawi_murattal'
+  | 'minshawi_mujawwad'
   | 'husary_murattal'
   | 'husary_muallim'
+  | 'husary_mujawwad'
   | 'alafasy'
-  | 'maher_almuaiqly';
+  | 'maher_almuaiqly'
+  | 'abdul_basit_murattal'
+  | 'abdul_basit_mujawwad'
+  | 'mustafa_ismail_mujawwad'
+  | 'muhammad_rifaat'
+  | 'sudais'
+  | 'shuraim'
+  | 'ajamy'
+  | 'fares_abbad'
+  | 'nasser_alqatami'
+  | 'yasser_aldossari'
+  | 'saad_alghamdi';
 
 export type AppRoute =
   | 'landing'

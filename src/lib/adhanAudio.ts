@@ -11,6 +11,7 @@ export interface AdhanTrack {
   durationSec: number;
   approxSizeBytes: number;
   approxSizeLabel: string;
+  bundledOffline: boolean;
   shortPreview: string;
   fullText: string;
 }
@@ -21,13 +22,14 @@ export const DEFAULT_ADHAN_STORAGE_KEY = 'majed_default_adhan_v1';
 export const ADHAN_TRACKS: AdhanTrack[] = [
   {
     id: 'full',
-    title: 'أذان الشيخ عبد الباسط عبد الصمد',
-    reciter: 'الشيخ عبد الباسط عبد الصمد',
-    subtitle: 'الأذان الكامل — تسجيل مباشر من Internet Archive',
-    url: 'https://archive.org/download/Adhan-Abdul-Basit/Adhan%20Abdul%20Basit.mp3',
-    durationSec: 0,
-    approxSizeBytes: 0,
-    approxSizeLabel: 'الحجم يُحدّث عند التحميل',
+    title: 'الأذان الكامل',
+    reciter: 'تسجيل بشري مرخّص CC0',
+    subtitle: 'تسجيل أذان بشري — مضمّن داخل التطبيق ويعمل دون إنترنت',
+    url: '/audio/adhan-full.mp3',
+    durationSec: 154,
+    approxSizeBytes: 1848887,
+    approxSizeLabel: 'مضمّن في التطبيق',
+    bundledOffline: true,
     shortPreview: 'الله أكبر الله أكبر، الله أكبر الله أكبر ... الصلاة خيرٌ من النوم ... لا إله إلا الله',
     fullText: [
       'اللهُ أَكْبَرُ اللهُ أَكْبَرُ، اللهُ أَكْبَرُ اللهُ أَكْبَرُ',
@@ -41,13 +43,14 @@ export const ADHAN_TRACKS: AdhanTrack[] = [
   },
   {
     id: 'short',
-    title: 'أذان مختصر (الله أكبر الله أكبر فقط)',
-    reciter: 'تكبيرات الأذان',
-    subtitle: 'تسجيل التكبيرات المختصرة من Internet Archive',
-    url: 'https://archive.org/download/TakbiratAlEid/Takbirat.mp3',
-    durationSec: 0,
-    approxSizeBytes: 0,
-    approxSizeLabel: 'الحجم يُحدّث عند التحميل',
+    title: 'أذان مختصر — الله أكبر الله أكبر',
+    reciter: 'تسجيل بشري مرخّص CC0',
+    subtitle: 'مطلع الأذان — مضمّن داخل التطبيق ويعمل دون إنترنت',
+    url: '/audio/adhan-short.mp3',
+    durationSec: 16.8,
+    approxSizeBytes: 202546,
+    approxSizeLabel: 'مضمّن في التطبيق',
+    bundledOffline: true,
     shortPreview: 'الله أكبر الله أكبر، الله أكبر الله أكبر',
     fullText: 'اللهُ أَكْبَرُ اللهُ أَكْبَرُ، اللهُ أَكْبَرُ اللهُ أَكْبَرُ',
   },
@@ -55,16 +58,6 @@ export const ADHAN_TRACKS: AdhanTrack[] = [
 
 const objectUrlCache = new Map<AdhanType, string>();
 let prayerAdhanAudio: HTMLAudioElement | null = null;
-let embeddedAdhanContext: AudioContext | null = null;
-
-const ADHAN_TONE_NOTES = [
-  { frequency: 784, duration: 0.42 },
-  { frequency: 988, duration: 0.42 },
-  { frequency: 1175, duration: 0.42 },
-  { frequency: 988, duration: 0.42 },
-  { frequency: 784, duration: 0.42 },
-];
-const ADHAN_TONE_GAP = 0.08;
 
 function resolveAbsoluteUrl(relativePath: string): string {
   if (typeof window === 'undefined') return relativePath;
@@ -112,6 +105,7 @@ export function formatBytesArabic(bytes: number): string {
 }
 
 export async function isAdhanCached(type: AdhanType): Promise<boolean> {
+  if (getAdhanTrack(type).bundledOffline) return true;
   if (typeof window === 'undefined' || !('caches' in window)) return false;
   try {
     const track = getAdhanTrack(type);
@@ -124,6 +118,7 @@ export async function isAdhanCached(type: AdhanType): Promise<boolean> {
 }
 
 export async function getAdhanCachedSize(type: AdhanType): Promise<number> {
+  if (getAdhanTrack(type).bundledOffline) return getAdhanTrack(type).approxSizeBytes;
   if (typeof window === 'undefined' || !('caches' in window)) return 0;
   try {
     const track = getAdhanTrack(type);
@@ -182,6 +177,10 @@ export async function downloadAdhanOffline(
   type: AdhanType,
   onProgress?: (pct: number) => void
 ): Promise<number> {
+  if (getAdhanTrack(type).bundledOffline) {
+    onProgress?.(100);
+    return getAdhanTrack(type).approxSizeBytes;
+  }
   if (typeof window === 'undefined' || !('caches' in window)) {
     throw new Error('التخزين دون إنترنت غير مدعوم في هذا المتصفح.');
   }
@@ -254,6 +253,7 @@ export async function downloadAdhanOffline(
 }
 
 export async function deleteAdhanOffline(type: AdhanType): Promise<void> {
+  if (getAdhanTrack(type).bundledOffline) return;
   const prevUrl = objectUrlCache.get(type);
   if (prevUrl) {
     URL.revokeObjectURL(prevUrl);
@@ -289,67 +289,6 @@ export async function playDefaultAdhanAudio(volume = 0.9): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-export function primeEmbeddedAdhanAudio(): void {
-  if (typeof window === 'undefined' || !window.AudioContext) return;
-  try {
-    embeddedAdhanContext ??= new AudioContext();
-    if (embeddedAdhanContext.state === 'suspended') {
-      void embeddedAdhanContext.resume().catch(() => undefined);
-    }
-  } catch {
-    embeddedAdhanContext = null;
-  }
-}
-
-export async function playEmbeddedAdhanTone(volume = 0.9): Promise<boolean> {
-  if (typeof window === 'undefined' || !window.AudioContext) return false;
-  try {
-    embeddedAdhanContext ??= new AudioContext();
-    const context = embeddedAdhanContext;
-    if (context.state !== 'running') await context.resume();
-
-    const output = context.createGain();
-    output.gain.value = Math.max(0, Math.min(1, volume)) * 0.32;
-    output.connect(context.destination);
-
-    let startAt = context.currentTime + 0.02;
-    for (const note of ADHAN_TONE_NOTES) {
-      const oscillator = context.createOscillator();
-      const envelope = context.createGain();
-      oscillator.type = 'sine';
-      oscillator.frequency.value = note.frequency;
-      envelope.gain.setValueAtTime(0, startAt);
-      envelope.gain.linearRampToValueAtTime(1, startAt + 0.025);
-      envelope.gain.setValueAtTime(1, startAt + note.duration - 0.06);
-      envelope.gain.linearRampToValueAtTime(0, startAt + note.duration);
-      oscillator.connect(envelope);
-      envelope.connect(output);
-      oscillator.start(startAt);
-      oscillator.stop(startAt + note.duration);
-      startAt += note.duration + ADHAN_TONE_GAP;
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export async function playDefaultAdhanAudioWithTone(volume = 0.9): Promise<boolean> {
-  primeEmbeddedAdhanAudio();
-  const cached = await isAdhanCached(getDefaultAdhanType());
-  if (!cached && typeof navigator !== 'undefined' && !navigator.onLine) {
-    return playEmbeddedAdhanTone(volume);
-  }
-
-  const played = await Promise.race([
-    playDefaultAdhanAudio(volume),
-    new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), 2500)),
-  ]);
-  if (played) return true;
-  stopPrayerAdhanAudio();
-  return playEmbeddedAdhanTone(volume);
 }
 
 export function stopPrayerAdhanAudio(): void {

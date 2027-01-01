@@ -17,6 +17,11 @@ import {
 } from 'lucide-react';
 import { useAuthSync } from '../lib/authContext';
 import {
+  hasFloatingDhikrOverlayPermission,
+  requestFloatingDhikrOverlayPermission,
+  setFloatingDhikrEnabled,
+} from '../lib/floatingDhikr';
+import {
   getPlatformNotificationPermission,
   requestPlatformNotificationPermission,
   showPlatformNotification,
@@ -41,7 +46,7 @@ import {
   DEFAULT_ADHAN_STORAGE_KEY,
   getAdhanTrack,
   getDefaultAdhanType,
-  playDefaultAdhanAudioWithTone,
+  playDefaultAdhanAudio,
   setDefaultAdhanType,
 } from '../lib/adhanAudio';
 import {
@@ -126,9 +131,30 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
         updateNotif({ enabled: false });
         setNotifMessage('لم يتم منح إذن الإشعارات.');
       }
+      return granted;
     } catch (error) {
       console.error('Could not request notification permission.', error);
       setNotifMessage('تعذر طلب إذن الإشعارات.');
+      return false;
+    }
+  };
+
+  const enableFloatingDhikr = async (enabled: boolean) => {
+    try {
+      if (enabled) {
+        const overlayPermission = await hasFloatingDhikrOverlayPermission();
+        if (!overlayPermission) {
+          setOverlayPromptOpen(true);
+          await requestFloatingDhikrOverlayPermission();
+          return;
+        }
+      }
+      await setFloatingDhikrEnabled(enabled);
+      onUpdateSettings({ ...settings, dhikrBubbleEnabled: enabled });
+      setNotifMessage(enabled ? 'تم تشغيل فقاعة الذكر العائمة.' : 'تم إيقاف فقاعة الذكر العائمة.');
+    } catch (error) {
+      console.error('Could not update the native floating dhikr service.', error);
+      setNotifMessage('تعذر تشغيل فقاعة الذكر العائمة. تحقق من إذن الظهور فوق التطبيقات.');
     }
   };
 
@@ -160,10 +186,10 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
   };
 
   const handleTestAdhanVoice = async () => {
-    const played = await playDefaultAdhanAudioWithTone(settings.notifications.adhanVolume);
+    const played = await playDefaultAdhanAudio(settings.notifications.adhanVolume);
     setNotifMessage(
       played
-        ? 'جاري تشغيل الأذان أو التنبيه النغمي المدمج.'
+        ? 'جاري تشغيل تسجيل الأذان البشري المضمّن.'
         : 'تعذر تشغيل الصوت على هذا الجهاز.'
     );
   };
@@ -611,7 +637,7 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
                     aria-label="اختيار صوت الأذان للإشعارات"
                     className="mt-1 max-w-full rounded-lg border border-[#E5DCC6] dark:border-[#1E4739] bg-transparent px-2 py-1 text-[11px] text-[#5C6B63] dark:text-[#DFCFA9]"
                   >
-                    <option value="full">أذان الشيخ عبد الباسط عبد الصمد</option>
+                    <option value="full">الأذان الكامل — تسجيل بشري</option>
                     <option value="short">أذان مختصر (الله أكبر الله أكبر فقط)</option>
                   </select>
                 </div>
@@ -635,7 +661,7 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
                 />
               </label>
               <p className="text-[11px] leading-relaxed text-[#5C6B63] dark:text-[#B3C7BC]">
-                تستخدم إشعارات Android نغمة تنبيه مدمجة تعمل دون إنترنت، وليست تسجيلًا صوتيًا للأذان.
+                يستخدم Android تسجيل الأذان البشري المضمّن في التطبيق، ويعمل دون إنترنت.
               </p>
 
               <div className="flex items-center gap-3">
@@ -770,7 +796,13 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setOverlayPromptOpen(true)}
+                    onClick={() => {
+                      setOverlayPromptOpen(true);
+                      void requestFloatingDhikrOverlayPermission().catch((error) => {
+                        console.error('Could not open overlay permission settings.', error);
+                        setNotifMessage('تعذر فتح إعداد إذن الظهور فوق التطبيقات.');
+                      });
+                    }}
                     className="px-2.5 min-h-[30px] rounded-lg bg-[#0E3B2E] text-[#DFCFA9] text-[11px] font-bold cursor-pointer"
                   >
                     إذن الظهور فوق التطبيقات
@@ -794,16 +826,7 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
                 <input
                   type="checkbox"
                   checked={settings.dhikrBubbleEnabled}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    onUpdateSettings({
-                      ...settings,
-                      dhikrBubbleEnabled: checked,
-                    });
-                    if (checked && notifPerm !== 'granted') {
-                      setOverlayPromptOpen(true);
-                    }
-                  }}
+                  onChange={(e) => void enableFloatingDhikr(e.target.checked)}
                   className="accent-[#0E3B2E] w-4 h-4 mt-1 shrink-0"
                 />
               </label>
@@ -821,12 +844,14 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
                     <button
                       type="button"
                       onClick={() => {
-                        void requestNotificationPermission().then(() => {
-                          onUpdateSettings({
-                            ...settings,
-                            dhikrBubbleEnabled: true,
-                          });
-                          setOverlayPromptOpen(false);
+                        void (async () => {
+                          const notificationsGranted = await requestNotificationPermission();
+                          if (!notificationsGranted) return;
+                          await enableFloatingDhikr(true);
+                          if (await hasFloatingDhikrOverlayPermission()) setOverlayPromptOpen(false);
+                        })().catch((error) => {
+                          console.error('Could not enable floating dhikr after permissions.', error);
+                          setNotifMessage('تعذر تفعيل الفقاعة. تحقق من أذونات التطبيق.');
                         });
                       }}
                       className="px-3.5 min-h-[36px] rounded-xl bg-[#0E3B2E] text-[#F7F2E7] text-xs font-bold cursor-pointer"

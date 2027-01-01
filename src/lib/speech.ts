@@ -47,34 +47,6 @@ export function speakSalawat(volume = 0.85, text = SALAWAT_PHRASE): boolean {
   }
 }
 
-export const ADHAN_TAKBEER_PHRASE = 'الله أكبر';
-
-export function speakAdhanTakbeer(volume = 0.95): boolean {
-  if (!isSpeechSupported()) return false;
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(ADHAN_TAKBEER_PHRASE);
-    utterance.lang = 'ar-SA';
-    utterance.rate = 0.78;
-    utterance.pitch = 0.95;
-    utterance.volume = Math.max(0, Math.min(1, volume));
-
-    const voices = window.speechSynthesis.getVoices();
-    const arabicVoice =
-      voices.find((v) => v.lang.toLowerCase().startsWith('ar-sa')) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith('ar-eg')) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
-    if (arabicVoice) {
-      utterance.voice = arabicVoice;
-    }
-
-    window.speechSynthesis.speak(utterance);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function isInsideQuietHours(startHHMM: string, endHHMM: string, now = new Date()): boolean {
   const [sh, sm] = startHHMM.split(':').map(Number);
   const [eh, em] = endHHMM.split(':').map(Number);

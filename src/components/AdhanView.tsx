@@ -39,8 +39,8 @@ export const AdhanView: React.FC = () => {
   const [isBuffering, setIsBuffering] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [durations, setDurations] = useState<Record<AdhanType, number>>({
-    full: 287.35,
-    short: 0,
+    full: 154,
+    short: 16.8,
   });
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [expandedText, setExpandedText] = useState<boolean>(false);
@@ -105,7 +105,7 @@ export const AdhanView: React.FC = () => {
     const handleError = () => {
       setIsBuffering(false);
       setIsPlaying(false);
-      setPlaybackError('تعذر تشغيل هذا التسجيل حاليًا. حمّله للاستماع بدون إنترنت أو تأكد من الاتصال.');
+      setPlaybackError('تعذر تشغيل هذا التسجيل المضمّن. أعد المحاولة بعد التحقق من إعدادات الصوت.');
     };
 
     audio.addEventListener('timeupdate', handleTimeUpdate);
@@ -147,7 +147,7 @@ export const AdhanView: React.FC = () => {
           await audio.play();
         } catch {
           setIsBuffering(false);
-          setPlaybackError('تعذر بدء التشغيل. حاول الضغط مرة أخرى أو حمّل التسجيل بدون إنترنت.');
+          setPlaybackError('تعذر بدء التشغيل. حاول الضغط مرة أخرى.');
         }
       }
       return;
@@ -171,7 +171,7 @@ export const AdhanView: React.FC = () => {
       if (activeTrackRef.current === track.id) {
         setIsBuffering(false);
         setIsPlaying(false);
-        setPlaybackError('تعذر تشغيل هذا التسجيل حاليًا. حمّله للاستماع بدون إنترنت أو تأكد من الاتصال.');
+        setPlaybackError('تعذر تشغيل هذا التسجيل المضمّن. أعد المحاولة بعد التحقق من إعدادات الصوت.');
       }
     }
   };
@@ -289,7 +289,7 @@ export const AdhanView: React.FC = () => {
                 الأذان الشرعي
               </h2>
               <p className="text-xs text-[#DFCFA9]/90 mt-1">
-                اختر الأذان الكامل أو المختصر، واستمع إليه أو احفظه للإشعارات والعمل دون إنترنت
+                اختر الأذان الكامل أو المختصر، وكلاهما مضمّن للاستماع والإشعارات دون إنترنت
               </p>
               <div className="inline-flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-lg bg-[#08271E]/80 border border-[#DFCFA9]/25 text-[11px] font-semibold text-[#DFCFA9]">
                 <Star className="w-3.5 h-3.5 text-[#B89348]" />
@@ -523,7 +523,15 @@ export const AdhanView: React.FC = () => {
                   )}
                 </button>
 
-                {cachedInfo.cached ? (
+                {track.bundledOffline ? (
+                  <div
+                    data-adhan-bundled={track.id}
+                    className="min-h-[42px] px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 text-emerald-900 dark:text-emerald-200"
+                  >
+                    <WifiOff className="w-3.5 h-3.5 shrink-0" />
+                    <span>مضمّن للعمل دون إنترنت · {formatBytesArabic(track.approxSizeBytes)}</span>
+                  </div>
+                ) : cachedInfo.cached ? (
                   <button
                     type="button"
                     onClick={() => handleDeleteOne(track.id)}
@@ -565,7 +573,7 @@ export const AdhanView: React.FC = () => {
           ملاحظة عن التسجيلات والعمل بدون إنترنت
         </p>
         <p>
-          اختر أذان الشيخ عبد الباسط عبد الصمد أو الأذان المختصر، وجرّبهما أو احفظهما داخل ذاكرة التطبيق للعمل دون إنترنت. يُستخدم اختيارك تلقائيًا في تنبيهات الأذان على Android والويب، مع بقاء تسجيل الشيخ ناصر الدين الطوبار متاحًا.
+          تسجيل الأذان الكامل والمختصر مضمّنان داخل التطبيق، ويعملان دون إنترنت. يُستخدم اختيارك في تنبيهات الأذان على Android والويب.
         </p>
       </section>
     </div>

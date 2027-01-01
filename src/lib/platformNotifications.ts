@@ -1,10 +1,13 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications';
 import { AppSettings } from '../types';
+import { getDefaultAdhanType } from './adhanAudio';
 import { fetchPrayerTimes } from './prayer';
 import { isInsideQuietHours, SHORT_REMINDER_ADHKAR } from './speech';
 
-const NOTIFICATION_CHANNEL_ID = 'adhkar-reminders';
+const NOTIFICATION_CHANNEL_ID = 'adhkar-reminders-v2';
+const ADHAN_FULL_CHANNEL_ID = 'adhan-offline-full-v2';
+const ADHAN_SHORT_CHANNEL_ID = 'adhan-offline-short-v2';
 const PRAYER_LABELS: [keyof Awaited<ReturnType<typeof fetchPrayerTimes>>['timings'], string][] = [
   ['Fajr', 'الفجر'],
   ['Dhuhr', 'الظهر'],
@@ -120,7 +123,8 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
   const active =
     settings.notifications.enabled ||
     settings.notifications.adhanEnabled;
-  const adhanChannelId = 'adhan-offline-tone-v1';
+  const adhanChannelId =
+    getDefaultAdhanType() === 'short' ? ADHAN_SHORT_CHANNEL_ID : ADHAN_FULL_CHANNEL_ID;
   if (!active) {
     const pending = await LocalNotifications.getPending();
     const managed = pending.notifications
@@ -174,7 +178,13 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
         }).map(async (date) => {
           try {
             const data = await fetchPrayerTimes(settings, date);
-            return data.sourceDate === apiDate(date) ? { date, data } : null;
+            if (data.sourceDate === apiDate(date)) return { date, data };
+            const expectedCityLabel =
+              settings.useGps && settings.coords ? 'موقعك الحالي (GPS)' : settings.cityLabel;
+            if (data.isCached && data.cityLabel === expectedCityLabel) {
+              return { date, data: { ...data, sourceDate: apiDate(date) } };
+            }
+            return null;
           } catch (error) {
             console.error('Could not fetch prayer data for Android reminder scheduling.', error);
             return null;
@@ -280,14 +290,22 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
     name: 'تذكيرات الأذكار والصلاة',
     importance: 4,
     vibration: true,
+    sound: 'adhan_alert.wav',
   });
   if (settings.notifications.adhanEnabled) {
     await LocalNotifications.createChannel({
-      id: adhanChannelId,
-      name: 'تنبيه الأذان المدمج',
+      id: ADHAN_FULL_CHANNEL_ID,
+      name: 'الأذان الكامل',
       importance: 4,
       vibration: true,
-      sound: 'adhan_alert.wav',
+      sound: 'adhan_full.mp3',
+    });
+    await LocalNotifications.createChannel({
+      id: ADHAN_SHORT_CHANNEL_ID,
+      name: 'الأذان المختصر',
+      importance: 4,
+      vibration: true,
+      sound: 'adhan_short.mp3',
     });
   }
   if (notifications.length) {

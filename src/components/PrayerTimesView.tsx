@@ -37,8 +37,8 @@ interface Props {
 }
 
 type FardPrayerKey = 'Fajr' | 'Dhuhr' | 'Asr' | 'Maghrib' | 'Isha';
-type MuezzinId = 'short' | 'makkah' | 'madinah' | 'egypt';
-type FullMuezzinId = 'makkah' | 'madinah' | 'egypt';
+type MuezzinId = 'short' | 'full';
+type FullMuezzinId = 'full';
 type PrayerAlertMode = 'full' | 'takbir' | 'silent';
 
 interface PrayerAlertSetting {
@@ -60,23 +60,13 @@ const PRAYER_ALERTS_STORAGE_KEY = 'majed_per_prayer_alerts_v1';
 const MUEZZIN_TRACKS: MuezzinTrack[] = [
   {
     id: 'short',
-    label: 'أذان مختصر',
-    url: 'https://archive.org/download/TakbiratAlEid/EID.mp3',
+    label: 'أذان مختصر — الله أكبر الله أكبر',
+    url: '/audio/adhan-short.mp3',
   },
   {
-    id: 'makkah',
-    label: 'أذان الحرم المكي',
-    url: 'https://archive.org/download/3913MakkahDuhurAdhanBySheikhEsamAliKhan/3-9-13%20Makkah%20Duhur%20Adhan%20by%20Sheikh%20Esam%20Ali%20Khan.mp3',
-  },
-  {
-    id: 'madinah',
-    label: 'أذان الحرم المدني',
-    url: 'https://archive.org/download/MadinahAsrAdhan2913SheikhSurayhi/Madinah%20Asr%20Adhan%202-9-13%20Sheikh%20Surayhi.mp3',
-  },
-  {
-    id: 'egypt',
-    label: 'أذان مصر',
-    url: 'https://archive.org/download/adhan-from-egypt-abdulnasser-harak/Adhan%20from%20Egypt%20Abdulnasser%20Harak.mp3',
+    id: 'full',
+    label: 'الأذان الكامل',
+    url: '/audio/adhan-full.mp3',
   },
 ];
 
@@ -87,7 +77,7 @@ const FULL_MUEZZIN_TRACKS = MUEZZIN_TRACKS.filter(
 function getSavedMuezzin(): MuezzinId {
   try {
     const raw = window.localStorage.getItem(MUEZZIN_STORAGE_KEY);
-    if (raw === 'short' || raw === 'makkah' || raw === 'madinah' || raw === 'egypt') {
+    if (raw === 'short' || raw === 'full') {
       return raw;
     }
     const legacy = window.localStorage.getItem(DEFAULT_ADHAN_STORAGE_KEY);
@@ -95,11 +85,11 @@ function getSavedMuezzin(): MuezzinId {
   } catch {
     // ignore storage errors
   }
-  return 'makkah';
+  return 'full';
 }
 
 function isFullMuezzinId(value: unknown): value is FullMuezzinId {
-  return value === 'makkah' || value === 'madinah' || value === 'egypt';
+  return value === 'full';
 }
 
 function isPrayerAlertMode(value: unknown): value is PrayerAlertMode {
@@ -108,7 +98,7 @@ function isPrayerAlertMode(value: unknown): value is PrayerAlertMode {
 
 function buildDefaultPrayerAlerts(defaultId: MuezzinId): PrayerAlertsMap {
   const baseMode: PrayerAlertMode = defaultId === 'short' ? 'takbir' : 'full';
-  const baseMuezzin: FullMuezzinId = isFullMuezzinId(defaultId) ? defaultId : 'makkah';
+  const baseMuezzin: FullMuezzinId = isFullMuezzinId(defaultId) ? defaultId : 'full';
   return {
     Fajr: { mode: baseMode, muezzin: baseMuezzin },
     Dhuhr: { mode: baseMode, muezzin: baseMuezzin },

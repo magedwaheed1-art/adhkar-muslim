@@ -11,6 +11,8 @@ const dirs = [
 ];
 dirs.forEach(d => fs.mkdirSync(d, { recursive: true }));
 fs.writeFileSync('android/app/src/main/res/raw/adhan_alert.wav', buildAdhanAlertWav());
+fs.copyFileSync('public/audio/adhan-full.mp3', 'android/app/src/main/res/raw/adhan_full.mp3');
+fs.copyFileSync('public/audio/adhan-short.mp3', 'android/app/src/main/res/raw/adhan_short.mp3');
 
 const ns = 'http://schemas.android.com/apk/res/android';
 
@@ -20,6 +22,7 @@ fs.mkdirSync('android/app/src/main/res/values', { recursive: true });
 fs.writeFileSync('android/app/src/main/res/values/strings.xml', `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">الماجد أذكار وقرآن</string>
+    <string name="title_activity_main">الماجد أذكار وقرآن</string>
 </resources>`);
 fs.writeFileSync('android/app/src/main/res/values/launcher_colors.xml', `<?xml version="1.0" encoding="utf-8"?>
 <resources><color name="launcher_background">#0E3B2E</color></resources>`);
@@ -75,6 +78,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(PrayerWidgetPlugin.class);
+        registerPlugin(FloatingDhikrPlugin.class);
         super.onCreate(savedInstanceState);
 
         hideSystemUI();
@@ -532,10 +536,262 @@ public class PrayerWidgetPlugin extends Plugin {
     }
 }`);
 
+fs.writeFileSync('android/app/src/main/java/com/maged/adhkarmuslim/FloatingDhikrPlugin.java', `package com.maged.adhkarmuslim;
+
+import android.content.Intent;
+import android.content.Context;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import androidx.core.content.ContextCompat;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.JSObject;
+
+@CapacitorPlugin(name = "FloatingDhikr")
+public class FloatingDhikrPlugin extends Plugin {
+    @PluginMethod
+    public void hasOverlayPermission(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("granted", Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+            || Settings.canDrawOverlays(getContext()));
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void requestOverlayPermission(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+            || Settings.canDrawOverlays(getContext())) {
+            call.resolve();
+            return;
+        }
+        try {
+            Intent intent = new Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:" + getContext().getPackageName())
+            );
+            getActivity().startActivity(intent);
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("Could not open Android overlay permission settings.", error);
+        }
+    }
+
+    @PluginMethod
+    public void setEnabled(PluginCall call) {
+        boolean enabled = call.getBoolean("enabled", false);
+        Intent service = new Intent(getContext(), FloatingDhikrService.class);
+        if (enabled) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                && !Settings.canDrawOverlays(getContext())) {
+                call.reject("Overlay permission is required before enabling the floating dhikr.");
+                return;
+            }
+            getContext().getSharedPreferences("floating_dhikr", Context.MODE_PRIVATE)
+                .edit().putBoolean("enabled", true).apply();
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    ContextCompat.startForegroundService(getContext(), service);
+                } else {
+                    getContext().startService(service);
+                }
+                call.resolve();
+            } catch (Exception error) {
+                getContext().getSharedPreferences("floating_dhikr", Context.MODE_PRIVATE)
+                    .edit().putBoolean("enabled", false).apply();
+                call.reject("Could not start the floating dhikr service.", error);
+            }
+        } else {
+            getContext().getSharedPreferences("floating_dhikr", Context.MODE_PRIVATE)
+                .edit().putBoolean("enabled", false).apply();
+            getContext().stopService(service);
+            call.resolve();
+        }
+    }
+}`);
+
+fs.writeFileSync('android/app/src/main/java/com/maged/adhkarmuslim/FloatingDhikrService.java', `package com.maged.adhkarmuslim;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.provider.Settings;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.widget.TextView;
+
+public class FloatingDhikrService extends Service {
+    private static final String CHANNEL_ID = "floating-dhikr-service-v1";
+    private static final int NOTIFICATION_ID = 61021;
+    private static final String[] PHRASES = {
+        "سُبْحَانَ اللَّهِ",
+        "الْحَمْدُ لِلَّهِ",
+        "اللَّهُ أَكْبَرُ",
+        "لَا إِلَهَ إِلَّا اللَّهُ",
+        "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
+        "أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ"
+    };
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private WindowManager windowManager;
+    private TextView bubble;
+    private int phraseIndex = 0;
+    private final Runnable rotatePhrase = new Runnable() {
+        @Override
+        public void run() {
+            if (bubble != null) {
+                phraseIndex = (phraseIndex + 1) % PHRASES.length;
+                bubble.setText(PHRASES[phraseIndex]);
+                handler.postDelayed(this, 30000);
+            }
+        }
+    };
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        createNotificationChannel();
+        startForeground(NOTIFICATION_ID, buildNotification());
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (!getSharedPreferences("floating_dhikr", Context.MODE_PRIVATE)
+            .getBoolean("enabled", false)
+            || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                && !Settings.canDrawOverlays(this))) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        showBubble();
+        handler.removeCallbacks(rotatePhrase);
+        handler.postDelayed(rotatePhrase, 30000);
+        return START_STICKY;
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationChannel channel = new NotificationChannel(
+            CHANNEL_ID,
+            "فقاعة الذكر العائمة",
+            NotificationManager.IMPORTANCE_LOW
+        );
+        channel.setDescription("تشغيل فقاعة الذكر العائمة فوق التطبيقات");
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        manager.createNotificationChannel(channel);
+    }
+
+    private Notification buildNotification() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return new Notification.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle("فقاعة الذكر العائمة")
+                .setContentText("فقاعة الذكر تعمل")
+                .setOngoing(true)
+                .build();
+        }
+        return new Notification.Builder(this)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("فقاعة الذكر العائمة")
+            .setContentText("فقاعة الذكر تعمل")
+            .setOngoing(true)
+            .build();
+    }
+
+    private void showBubble() {
+        if (bubble != null) return;
+        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        bubble = new TextView(this);
+        bubble.setText(PHRASES[phraseIndex]);
+        bubble.setTextColor(Color.WHITE);
+        bubble.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        bubble.setGravity(Gravity.CENTER);
+        bubble.setPadding(dp(18), dp(12), dp(18), dp(12));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(Color.rgb(14, 59, 46));
+        background.setCornerRadius(dp(28));
+        background.setStroke(dp(1), Color.rgb(223, 207, 169));
+        bubble.setBackground(background);
+        bubble.setElevation(dp(8));
+        bubble.setOnClickListener(view -> {
+            phraseIndex = (phraseIndex + 1) % PHRASES.length;
+            bubble.setText(PHRASES[phraseIndex]);
+        });
+
+        int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            : WindowManager.LayoutParams.TYPE_PHONE;
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        );
+        params.gravity = Gravity.TOP | Gravity.END;
+        params.x = dp(12);
+        params.y = dp(150);
+        try {
+            windowManager.addView(bubble, params);
+        } catch (Exception error) {
+            android.util.Log.e("FloatingDhikr", "Could not display the overlay bubble.", error);
+            bubble = null;
+            stopSelf();
+            return;
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    @Override
+    public void onDestroy() {
+        handler.removeCallbacks(rotatePhrase);
+        if (bubble != null && windowManager != null) {
+            try {
+                windowManager.removeView(bubble);
+            } catch (Exception ignored) {
+                android.util.Log.w("FloatingDhikr", "Could not remove the overlay view.", ignored);
+            }
+            bubble = null;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+        } else {
+            stopForeground(true);
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}`);
+
 let manifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
 for (const permission of [
     'android.permission.ACCESS_COARSE_LOCATION',
     'android.permission.ACCESS_FINE_LOCATION',
+    'android.permission.SYSTEM_ALERT_WINDOW',
+    'android.permission.FOREGROUND_SERVICE',
+    'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
 ]) {
     if (!manifest.includes(`android:name="${permission}"`)) {
         manifest = manifest.replace(
@@ -543,6 +799,12 @@ for (const permission of [
             `    <uses-permission android:name="${permission}" />\n</manifest>`
         );
     }
+}
+if (!manifest.includes('FloatingDhikrService')) {
+    manifest = manifest.replace(
+        '</application>',
+        `<service android:name=".FloatingDhikrService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Displays the user-enabled floating dhikr overlay." /></service></application>`
+    );
 }
 const widgetsXml = `<receiver android:name=".TasbihWidget" android:exported="true" android:label="السبحة الإلكترونية"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="com.maged.adhkarmuslim.INC"/><action android:name="com.maged.adhkarmuslim.RST"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/tasbih_info"/></receiver><receiver android:name=".PrayerWidget" android:exported="true" android:label="مواقيت الصلاة"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/prayer_info"/></receiver></application>`;
 
