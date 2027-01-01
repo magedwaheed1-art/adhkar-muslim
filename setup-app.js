@@ -815,13 +815,20 @@ public class FloatingDhikrService extends Service {
 
 let manifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
 for (const permission of [
-    'android.permission.ACCESS_COARSE_LOCATION',
-    'android.permission.ACCESS_FINE_LOCATION',
-    'android.permission.RECORD_AUDIO',
-    'android.permission.SYSTEM_ALERT_WINDOW',
-    'android.permission.FOREGROUND_SERVICE',
-    'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
+  'android.permission.ACCESS_COARSE_LOCATION',
+  'android.permission.ACCESS_FINE_LOCATION',
+  'android.permission.RECORD_AUDIO',
+  'android.permission.SYSTEM_ALERT_WINDOW',
+  'android.permission.FOREGROUND_SERVICE',
+  'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
+  'android.permission.POST_NOTIFICATIONS',
+  'android.permission.SCHEDULE_EXACT_ALARM',
+  'android.permission.USE_EXACT_ALARM',
+  'android.permission.WAKE_LOCK',
+  'android.permission.RECEIVE_BOOT_COMPLETED'
 ]) {
+    if (!manifest.includes(`android:name="${permission}"`)) {
+
     if (!manifest.includes(`android:name="${permission}"`)) {
         manifest = manifest.replace(
             '</manifest>',
