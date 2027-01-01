@@ -162,7 +162,7 @@ export const AppShell: React.FC<Props> = ({
             className="flex flex-col items-center gap-1.5 cursor-pointer group"
           >
             <img
-              src="/pwa-192x192.png"
+              src="./pwa-192x192.png"
               alt="أيقونة الماجد أذكار وقرآن"
               referrerPolicy="no-referrer"
               className="w-14 h-14 rounded-2xl object-cover shadow-sm ring-1 ring-[#B89348]/35 group-hover:scale-[1.03] transition-transform"
@@ -231,7 +231,7 @@ export const AppShell: React.FC<Props> = ({
               aria-label="الماجد أذكار وقرآن - الرئيسية"
             >
               <img
-                src="/pwa-192x192.png"
+                src="./pwa-192x192.png"
                 alt="شعار الماجد أذكار وقرآن"
                 referrerPolicy="no-referrer"
                 className="w-8 h-8 rounded-lg object-cover ring-1 ring-[#B89348]/45 shrink-0"

@@ -12,6 +12,7 @@ import {
   EyeOff,
   Gauge,
   Loader2,
+  Mic,
   Minus,
   Pause,
   Play,
@@ -117,6 +118,9 @@ interface Props {
   onChangeTasmeeTo: (key: string) => void;
   onApplyTasmeeMask: () => void;
   onRevealAllTasmee: () => void;
+  // Live voice recitation
+  voiceTasmeeOpen: boolean;
+  onToggleVoiceTasmee: () => void;
 }
 
 function getSurahAndJuz(page: number) {
@@ -191,6 +195,8 @@ export const MushafBottomBar: React.FC<Props> = ({
   onChangeTasmeeTo,
   onApplyTasmeeMask,
   onRevealAllTasmee,
+  voiceTasmeeOpen,
+  onToggleVoiceTasmee,
 }) => {
   const [draggingPage, setDraggingPage] = useState<number | null>(null);
   const pagePrimaryInfo = useMemo(() => getSurahAndJuz(page), [page]);
@@ -925,7 +931,7 @@ export const MushafBottomBar: React.FC<Props> = ({
         aria-label="أدوات المصحف الشريف"
         className="relative bg-[#0E3B2E] text-[#F7F2E7] pb-[max(0.2rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.2)]"
       >
-        <div className="max-w-xl mx-auto h-[46px] px-2 grid grid-cols-5 items-center relative">
+        <div className="max-w-xl mx-auto h-[46px] px-2 grid grid-cols-6 items-center relative">
           {/* 1. زر التشغيل الرئيسي — يفتح قائمة مشغل القرآن مباشرة */}
           <button
             type="button"
@@ -1000,7 +1006,29 @@ export const MushafBottomBar: React.FC<Props> = ({
             </button>
           </div>
 
-          {/* 4. تسميع (إخفاء الآيات لاختبار الحفظ) */}
+          {/* 4. التسميع بالصوت */}
+          <button
+            type="button"
+            onClick={onToggleVoiceTasmee}
+            aria-label={voiceTasmeeOpen ? 'إغلاق التسميع بالصوت' : 'فتح التسميع بالصوت'}
+            aria-pressed={voiceTasmeeOpen}
+            className={`flex flex-col items-center justify-center gap-0.5 h-full cursor-pointer transition-colors ${
+              voiceTasmeeOpen ? 'text-[#DFCFA9]' : 'text-[#F7F2E7]/90 hover:text-[#DFCFA9]'
+            }`}
+          >
+            <div
+              className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                voiceTasmeeOpen ? 'bg-[#B89348] text-[#08271E]' : ''
+              }`}
+            >
+              <Mic className="w-4 h-4" />
+            </div>
+            <span className="text-[9px] font-semibold leading-none whitespace-nowrap">
+              صوت
+            </span>
+          </button>
+
+          {/* 5. تسميع (إخفاء الآيات لاختبار الحفظ) */}
           <button
             type="button"
             onClick={onToggleTasmee}
@@ -1026,7 +1054,7 @@ export const MushafBottomBar: React.FC<Props> = ({
             </span>
           </button>
 
-          {/* 5. تمرير تلقائي */}
+          {/* 6. تمرير تلقائي */}
           <button
             type="button"
             onClick={onToggleAutoScroll}

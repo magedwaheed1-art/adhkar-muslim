@@ -37,8 +37,15 @@ interface Props {
 }
 
 type FardPrayerKey = 'Fajr' | 'Dhuhr' | 'Asr' | 'Maghrib' | 'Isha';
-type MuezzinId = 'short' | 'full';
-type FullMuezzinId = 'full';
+type MuezzinId =
+  | 'short'
+  | 'full'
+  | 'nasr-al-din-tobar'
+  | 'fajr-tobar'
+  | 'makkah-ali-mulla'
+  | 'madinah'
+  | 'muhammad-refaat';
+type FullMuezzinId = Exclude<MuezzinId, 'short'>;
 type PrayerAlertMode = 'full' | 'takbir' | 'silent';
 
 interface PrayerAlertSetting {
@@ -60,13 +67,38 @@ const PRAYER_ALERTS_STORAGE_KEY = 'majed_per_prayer_alerts_v1';
 const MUEZZIN_TRACKS: MuezzinTrack[] = [
   {
     id: 'short',
-    label: 'أذان مختصر — الله أكبر الله أكبر',
-    url: '/audio/adhan-short.mp3',
+    label: 'أذان مختصر — الله أكبر، الله أكبر فقط',
+    url: './audio/adhan-short.mp3',
   },
   {
     id: 'full',
-    label: 'الأذان الكامل',
-    url: '/audio/adhan-full.mp3',
+    label: 'أذان كامل مضمّن — تسجيل مرخّص CC0',
+    url: './audio/adhan-full.mp3',
+  },
+  {
+    id: 'nasr-al-din-tobar',
+    label: 'أذان الشيخ نصر الدين طوبار',
+    url: 'https://prayertime.live/audio/adhan/192-nasreddine-toubar.mp3',
+  },
+  {
+    id: 'fajr-tobar',
+    label: 'أذان الفجر — الصلاة خير من النوم (نصر الدين طوبار)',
+    url: 'https://prayertime.live/audio/adhan/110-nasreddine-toubar-fajr.mp3',
+  },
+  {
+    id: 'makkah-ali-mulla',
+    label: 'أذان الحرم المكي — الشيخ علي ملا',
+    url: 'https://www.islamcan.com/audio/adhan/azan1.mp3',
+  },
+  {
+    id: 'madinah',
+    label: 'أذان المسجد النبوي',
+    url: 'https://www.islamcan.com/audio/adhan/azan2.mp3',
+  },
+  {
+    id: 'muhammad-refaat',
+    label: 'أذان الشيخ محمد رفعت',
+    url: 'https://archive.org/download/Athan_Mawsoa_mp3/026.mp3',
   },
 ];
 
@@ -77,9 +109,8 @@ const FULL_MUEZZIN_TRACKS = MUEZZIN_TRACKS.filter(
 function getSavedMuezzin(): MuezzinId {
   try {
     const raw = window.localStorage.getItem(MUEZZIN_STORAGE_KEY);
-    if (raw === 'short' || raw === 'full') {
-      return raw;
-    }
+    const saved = MUEZZIN_TRACKS.find((track) => track.id === raw);
+    if (saved) return saved.id;
     const legacy = window.localStorage.getItem(DEFAULT_ADHAN_STORAGE_KEY);
     if (legacy === 'short') return 'short';
   } catch {
@@ -89,7 +120,9 @@ function getSavedMuezzin(): MuezzinId {
 }
 
 function isFullMuezzinId(value: unknown): value is FullMuezzinId {
-  return value === 'full';
+  return typeof value === 'string'
+    && value !== 'short'
+    && MUEZZIN_TRACKS.some((track) => track.id === value);
 }
 
 function isPrayerAlertMode(value: unknown): value is PrayerAlertMode {
@@ -224,6 +257,7 @@ export const PrayerTimesView: React.FC<Props> = ({ settings, onUpdateSettings })
   );
   const [editingPrayerKey, setEditingPrayerKey] = useState<FardPrayerKey | null>(null);
   const [adhanTestError, setAdhanTestError] = useState<string | null>(null);
+  const [adhanTestNotice, setAdhanTestNotice] = useState<string | null>(null);
   const [isAdhanPlaying, setIsAdhanPlaying] = useState(false);
   const [isAdhanLoading, setIsAdhanLoading] = useState(false);
   const [playingTrackId, setPlayingTrackId] = useState<MuezzinId | null>(null);
@@ -258,7 +292,7 @@ export const PrayerTimesView: React.FC<Props> = ({ settings, onUpdateSettings })
 
   useEffect(() => {
     const audio = new Audio();
-    audio.preload = 'none';
+    audio.preload = 'auto';
     adhanAudioRef.current = audio;
 
     const handleWaiting = () => setIsAdhanLoading(true);
@@ -266,6 +300,7 @@ export const PrayerTimesView: React.FC<Props> = ({ settings, onUpdateSettings })
       setIsAdhanLoading(false);
       setIsAdhanPlaying(true);
       setAdhanTestError(null);
+      setAdhanTestNotice(null);
     };
     const handlePause = () => {
       setIsAdhanLoading(false);
@@ -315,23 +350,39 @@ export const PrayerTimesView: React.FC<Props> = ({ settings, onUpdateSettings })
     const track = MUEZZIN_TRACKS.find((item) => item.id === muezzinId) ?? MUEZZIN_TRACKS[0];
     stopSelectedAdhan();
     setAdhanTestError(null);
+    setAdhanTestNotice(null);
 
     const audio = adhanAudioRef.current;
     if (!audio) return;
 
     audio.volume = Math.max(0, Math.min(1, settings.notifications.adhanVolume ?? 0.9));
-    audio.src = track.url;
-    audio.load();
+    audio.src = new URL(track.url, document.baseURI).href;
     setPlayingTrackId(track.id);
     setIsAdhanLoading(true);
 
     try {
       await audio.play();
-    } catch {
+    } catch (error) {
       setIsAdhanLoading(false);
       setIsAdhanPlaying(false);
       setPlayingTrackId(null);
-      setAdhanTestError('تعذر التشغيل التلقائي للصوت. اضغط زر التشغيل للاستماع.');
+      const isPlaybackBlocked = error instanceof DOMException && error.name === 'NotAllowedError';
+      if (!isPlaybackBlocked && track.id !== 'short' && track.id !== 'full') {
+        try {
+          audio.src = new URL('./audio/adhan-full.mp3', document.baseURI).href;
+          setPlayingTrackId(track.id);
+          await audio.play();
+          setAdhanTestNotice('تعذر تحميل التسجيل المحدد؛ تم تشغيل الأذان المضمّن بدلًا منه.');
+          return;
+        } catch {
+          setPlayingTrackId(null);
+        }
+      }
+      setAdhanTestError(
+        isPlaybackBlocked
+          ? 'منع المتصفح تشغيل الصوت. اضغط «تجربة» مرة أخرى.'
+          : 'تعذر تشغيل التسجيل. تحقق من الاتصال أو اختر الأذان المضمّن.'
+      );
     }
   };
 
@@ -371,6 +422,7 @@ export const PrayerTimesView: React.FC<Props> = ({ settings, onUpdateSettings })
   const selectDefaultAdhan = (nextId: MuezzinId) => {
     stopSelectedAdhan();
     setAdhanTestError(null);
+    setAdhanTestNotice(null);
     setDefaultAdhan(nextId);
     try {
       window.localStorage.setItem(MUEZZIN_STORAGE_KEY, nextId);
@@ -990,6 +1042,9 @@ export const PrayerTimesView: React.FC<Props> = ({ settings, onUpdateSettings })
                 <div className="text-xs font-bold text-[#0E3B2E] dark:text-[#F7F2E7]">
                   صوت الأذان للإشعارات
                 </div>
+                <p className="mt-0.5 text-[10px] text-[#5C6B63] dark:text-[#8DA399]">
+                  التجربة تشغّل المؤذن المختار؛ تنبيهات النظام تستخدم الصوت المضمّن.
+                </p>
                 <select
                   value={defaultAdhan}
                   onChange={(event) => selectDefaultAdhan(event.target.value as MuezzinId)}
@@ -1043,6 +1098,11 @@ export const PrayerTimesView: React.FC<Props> = ({ settings, onUpdateSettings })
           {adhanTestError && (
             <p role="alert" className="text-xs text-red-700 dark:text-red-300">
               {adhanTestError}
+            </p>
+          )}
+          {adhanTestNotice && (
+            <p role="status" className="text-xs text-[#93702C] dark:text-[#DFCFA9]">
+              {adhanTestNotice}
             </p>
           )}
 

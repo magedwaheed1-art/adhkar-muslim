@@ -28,7 +28,7 @@ export default defineConfig(() => {
           'prayer-icon-192x192.png',
         ],
         injectManifest: {
-          globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,json,woff,woff2,mp4}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,json,woff,woff2,mp4,mp3}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         },
         devOptions: {

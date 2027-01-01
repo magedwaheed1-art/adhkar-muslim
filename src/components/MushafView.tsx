@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   Loader2,
+  Mic,
   Minus,
   Palette,
   Pause,
@@ -86,6 +87,7 @@ import {
 import { MushafDownloadButton } from './MushafDownloadButton';
 import { MuyassarIndexTab, MuyassarMushafPage } from './MuyassarMushafPage';
 import { TajweedMushafPage } from './TajweedMushafPage';
+import { LiveVoiceRecitation } from './LiveVoiceRecitation';
 
 const surahs = surahsRaw as SurahInfo[];
 const juzs = juzsRaw as JuzInfo[];
@@ -230,6 +232,8 @@ export const MushafView: React.FC<Props> = ({
   const [tasmeeFromKey, setTasmeeFromKey] = useState('');
   const [tasmeeToKey, setTasmeeToKey] = useState('');
   const [tasmeeMaskActive, setTasmeeMaskActive] = useState(false);
+  const [showVoiceTasmee, setShowVoiceTasmee] = useState(false);
+  const [voiceTasmeeStartKey, setVoiceTasmeeStartKey] = useState('');
   const [inspectorLoading, setInspectorLoading] = useState(false);
   const [inspectorError, setInspectorError] = useState<string | null>(null);
   const [inspectorNotice, setInspectorNotice] = useState<string | null>(null);
@@ -1035,6 +1039,10 @@ export const MushafView: React.FC<Props> = ({
     return [];
   }, [boundsLoaded, page, pageAyahsMeta]);
   activeQueueRef.current = currentPageQueue;
+  const voiceTasmeeAyahs = useMemo(
+    () => (pageAyahsMeta[0]?.page === page ? pageAyahsMeta : []),
+    [page, pageAyahsMeta]
+  );
 
   // Keep Tasmee From/To defaults synced strictly to the current page's ayahs
   useEffect(() => {
@@ -1100,6 +1108,17 @@ export const MushafView: React.FC<Props> = ({
     }
     setShowTasmeePanel(true);
   }, [showTasmeePanel, hiddenScanAyahs.size, closeTasmeeAndReveal, currentPageQueue]);
+
+  const handleToggleVoiceTasmee = (startAyahKey = '') => {
+    if (showVoiceTasmee) {
+      setShowVoiceTasmee(false);
+      return;
+    }
+    setVoiceTasmeeStartKey(startAyahKey);
+    setShowAudioPanel(false);
+    setShowTasmeePanel(false);
+    setShowVoiceTasmee(true);
+  };
 
   const handleChangeTasmeeFrom = useCallback(
     (nextFromKey: string) => {
@@ -3284,6 +3303,7 @@ export const MushafView: React.FC<Props> = ({
         audioPanelOpen={showAudioPanel}
         onPlayButtonPress={() => {
           setShowTasmeePanel(false);
+          setShowVoiceTasmee(false);
           setShowAudioPanel((open) => !open);
         }}
         onCloseAudioPanel={() => setShowAudioPanel(false)}
@@ -3379,6 +3399,7 @@ export const MushafView: React.FC<Props> = ({
         onToggleBookmark={handleToggleBookmark}
         onOpenMushafMenu={() => {
           setShowAudioPanel(false);
+          setShowVoiceTasmee(false);
           setSearchQuery('');
           setIndexTab('surahs');
           setShowIndex(true);
@@ -3405,6 +3426,7 @@ export const MushafView: React.FC<Props> = ({
         onOpenSearch={() => {
           setShowAudioPanel(false);
           setShowTasmeePanel(false);
+          setShowVoiceTasmee(false);
           setIndexTab('search');
           setShowIndex(true);
         }}
@@ -3418,7 +3440,17 @@ export const MushafView: React.FC<Props> = ({
         onChangeTasmeeTo={handleChangeTasmeeTo}
         onApplyTasmeeMask={() => applyTasmeeMask()}
         onRevealAllTasmee={revealAllTasmeeAyahs}
+        voiceTasmeeOpen={showVoiceTasmee}
+        onToggleVoiceTasmee={() => handleToggleVoiceTasmee()}
       />
+      {showVoiceTasmee && (
+        <LiveVoiceRecitation
+          page={page}
+          ayahs={voiceTasmeeAyahs}
+          startAyahKey={voiceTasmeeStartKey}
+          onClose={() => setShowVoiceTasmee(false)}
+        />
+      )}
 
       {/* Selected Ayah Inspector Bottom Sheet (Tafsir + Word Meanings + Tajweed + Bookmark + Share + Play) */}
       {selectedCleanAyah && (mode === 'muyassar' || mode === 'tajweed' || mode === 'scan') && (
@@ -4474,6 +4506,24 @@ export const MushafView: React.FC<Props> = ({
                     className="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-[#F7F2E7] text-xs font-semibold cursor-pointer"
                   >
                     التفسير
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = selectedAyahRefs[0];
+                      handleToggleVoiceTasmee(`${target.surahNumber}:${target.numberInSurah}`);
+                      setSelectedAyahRefs([]);
+                    }}
+                    aria-label={showVoiceTasmee ? 'إغلاق التسميع بالصوت' : 'تسميع بالصوت'}
+                    aria-pressed={showVoiceTasmee}
+                    className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer ${
+                      showVoiceTasmee
+                        ? 'bg-[#B89348] text-[#08271E]'
+                        : 'bg-white/15 hover:bg-white/25 text-[#F7F2E7]'
+                    }`}
+                  >
+                    <Mic className="w-3.5 h-3.5" />
+                    <span>تسميع بالصوت</span>
                   </button>
                   <button
                     type="button"

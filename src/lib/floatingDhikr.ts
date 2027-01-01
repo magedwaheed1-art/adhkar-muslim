@@ -3,7 +3,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 interface FloatingDhikrPlugin {
   hasOverlayPermission(): Promise<{ granted: boolean }>;
   requestOverlayPermission(): Promise<void>;
-  setEnabled(options: { enabled: boolean }): Promise<void>;
+  setEnabled(options: { enabled: boolean; intervalMs: number }): Promise<void>;
 }
 
 const floatingDhikr = registerPlugin<FloatingDhikrPlugin>('FloatingDhikr');
@@ -22,7 +22,7 @@ export async function requestFloatingDhikrOverlayPermission(): Promise<void> {
   await floatingDhikr.requestOverlayPermission();
 }
 
-export async function setFloatingDhikrEnabled(enabled: boolean): Promise<void> {
+export async function setFloatingDhikrEnabled(enabled: boolean, intervalMs: number): Promise<void> {
   if (!isAndroidNative()) return;
-  await floatingDhikr.setEnabled({ enabled });
+  await floatingDhikr.setEnabled({ enabled, intervalMs });
 }

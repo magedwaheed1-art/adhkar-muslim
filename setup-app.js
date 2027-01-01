@@ -582,6 +582,8 @@ public class FloatingDhikrPlugin extends Plugin {
     @PluginMethod
     public void setEnabled(PluginCall call) {
         boolean enabled = call.getBoolean("enabled", false);
+        int intervalMs = call.getInt("intervalMs", 30000);
+        intervalMs = Math.max(3000, Math.min(900000, intervalMs));
         Intent service = new Intent(getContext(), FloatingDhikrService.class);
         if (enabled) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
@@ -590,7 +592,8 @@ public class FloatingDhikrPlugin extends Plugin {
                 return;
             }
             getContext().getSharedPreferences("floating_dhikr", Context.MODE_PRIVATE)
-                .edit().putBoolean("enabled", true).apply();
+                .edit().putBoolean("enabled", true).putInt("interval_ms", intervalMs).apply();
+            service.putExtra("intervalMs", intervalMs);
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     ContextCompat.startForegroundService(getContext(), service);
@@ -631,11 +634,13 @@ import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.WindowManager;
+import android.view.View;
 import android.widget.TextView;
 
 public class FloatingDhikrService extends Service {
     private static final String CHANNEL_ID = "floating-dhikr-service-v1";
     private static final int NOTIFICATION_ID = 61021;
+    private static final long FADE_DURATION_MS = 2000;
     private static final String[] PHRASES = {
         "سُبْحَانَ اللَّهِ",
         "الْحَمْدُ لِلَّهِ",
@@ -649,14 +654,23 @@ public class FloatingDhikrService extends Service {
     private WindowManager windowManager;
     private TextView bubble;
     private int phraseIndex = 0;
-    private final Runnable rotatePhrase = new Runnable() {
+    private long intervalMs = 30000;
+    private final Runnable showNextPhrase = new Runnable() {
         @Override
         public void run() {
-            if (bubble != null) {
-                phraseIndex = (phraseIndex + 1) % PHRASES.length;
-                bubble.setText(PHRASES[phraseIndex]);
-                handler.postDelayed(this, 30000);
-            }
+            TextView currentBubble = bubble;
+            if (currentBubble == null) return;
+            currentBubble.setText(PHRASES[phraseIndex]);
+            currentBubble.setAlpha(0f);
+            currentBubble.setVisibility(View.VISIBLE);
+            currentBubble.animate().alpha(1f).setDuration(FADE_DURATION_MS).withEndAction(() ->
+                currentBubble.animate().alpha(0f).setDuration(FADE_DURATION_MS).withEndAction(() -> {
+                    if (bubble != currentBubble) return;
+                    currentBubble.setVisibility(View.INVISIBLE);
+                    phraseIndex = (phraseIndex + 1) % PHRASES.length;
+                    handler.postDelayed(this, intervalMs);
+                }).start()
+            ).start();
         }
     };
 
@@ -669,16 +683,27 @@ public class FloatingDhikrService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (!getSharedPreferences("floating_dhikr", Context.MODE_PRIVATE)
+        android.content.SharedPreferences preferences =
+            getSharedPreferences("floating_dhikr", Context.MODE_PRIVATE);
+        if (!preferences
             .getBoolean("enabled", false)
             || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
                 && !Settings.canDrawOverlays(this))) {
             stopSelf();
             return START_NOT_STICKY;
         }
+        intervalMs = intent != null && intent.hasExtra("intervalMs")
+            ? intent.getIntExtra("intervalMs", 30000)
+            : preferences.getInt("interval_ms", 30000);
+        intervalMs = Math.max(3000, Math.min(900000, intervalMs));
         showBubble();
-        handler.removeCallbacks(rotatePhrase);
-        handler.postDelayed(rotatePhrase, 30000);
+        if (bubble != null) {
+            bubble.animate().cancel();
+            bubble.setAlpha(0f);
+            bubble.setVisibility(View.INVISIBLE);
+        }
+        handler.removeCallbacks(showNextPhrase);
+        handler.post(showNextPhrase);
         return START_STICKY;
     }
 
@@ -726,6 +751,8 @@ public class FloatingDhikrService extends Service {
         background.setStroke(dp(1), Color.rgb(223, 207, 169));
         bubble.setBackground(background);
         bubble.setElevation(dp(8));
+        bubble.setAlpha(0f);
+        bubble.setVisibility(View.INVISIBLE);
         bubble.setOnClickListener(view -> {
             phraseIndex = (phraseIndex + 1) % PHRASES.length;
             bubble.setText(PHRASES[phraseIndex]);
@@ -762,8 +789,9 @@ public class FloatingDhikrService extends Service {
 
     @Override
     public void onDestroy() {
-        handler.removeCallbacks(rotatePhrase);
+        handler.removeCallbacks(showNextPhrase);
         if (bubble != null && windowManager != null) {
+            bubble.animate().cancel();
             try {
                 windowManager.removeView(bubble);
             } catch (Exception ignored) {
@@ -789,6 +817,7 @@ let manifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8
 for (const permission of [
     'android.permission.ACCESS_COARSE_LOCATION',
     'android.permission.ACCESS_FINE_LOCATION',
+    'android.permission.RECORD_AUDIO',
     'android.permission.SYSTEM_ALERT_WINDOW',
     'android.permission.FOREGROUND_SERVICE',
     'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
