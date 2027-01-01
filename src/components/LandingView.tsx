@@ -13,6 +13,7 @@ import {
   ScrollText,
   Share2,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Sun,
   WifiOff,
@@ -25,7 +26,7 @@ import {
   PrayerTimesData,
 } from '../lib/prayer';
 import { shareIslamicText } from '../lib/share';
-import { APP_ICON_URL, toArabicDigits } from '../lib/storage';
+import { toArabicDigits } from '../lib/storage';
 import { AppRoute, AppSettings } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -92,6 +93,7 @@ export const LandingView: React.FC<Props> = ({
   const [prayerData, setPrayerData] = useState<PrayerTimesData | null>(null);
   const [tick, setTick] = useState(0);
   const [copiedShare, setCopiedShare] = useState(false);
+  const [iosGuideOpen, setIosGuideOpen] = useState(false);
 
   const isDark = settings.theme === 'dark';
 
@@ -126,8 +128,8 @@ export const LandingView: React.FC<Props> = ({
 
   const handleShareApp = async () => {
     const shareUrl = `${window.location.origin}${window.location.pathname}`;
-    const message = `تطبيق أذكار المسلم — رفيقك اليومي للذكر والقرآن ومواقيت الصلاة بدون إعلانات:\n${shareUrl}`;
-    const res = await shareIslamicText('تطبيق أذكار المسلم', message);
+    const message = `تطبيق ماجد أذكار وقرآن — رفيقك اليومي للذكر والقرآن ومواقيت الصلاة بدون إعلانات:\n${shareUrl}`;
+    const res = await shareIslamicText('تطبيق ماجد أذكار وقرآن', message);
     if (res === 'copied') {
       setCopiedShare(true);
       window.setTimeout(() => setCopiedShare(false), 2200);
@@ -146,13 +148,13 @@ export const LandingView: React.FC<Props> = ({
             className="flex items-center gap-2.5 cursor-pointer min-w-0"
           >
             <img
-              src={APP_ICON_URL}
-              alt="شعار أذكار المسلم"
+              src="/pwa-192x192.png"
+              alt="شعار ماجد أذكار وقرآن"
               referrerPolicy="no-referrer"
               className="w-10 h-10 rounded-xl object-cover ring-1 ring-[#B89348]/50 shadow-sm shrink-0"
             />
             <span className="font-quran text-lg sm:text-xl font-bold text-[#0E3B2E] dark:text-[#F7F2E7] whitespace-nowrap truncate">
-              أذكار المسلم
+              ماجد أذكار وقرآن
             </span>
           </button>
 
@@ -241,14 +243,24 @@ export const LandingView: React.FC<Props> = ({
 
             {/* Two Prominent Dark Green Action Buttons */}
             <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
-              <a
-                href={APK_DOWNLOAD_URL}
-                download="adhkar-muslim.apk"
-                className="inline-flex items-center justify-center gap-2.5 min-h-[52px] px-6 py-3.5 rounded-2xl bg-[#0E3B2E] hover:bg-[#144C3B] text-[#F7F2E7] border border-[#B89348]/70 font-extrabold text-sm sm:text-base shadow-md transition-all active:scale-[0.99]"
-              >
-                <Download className="w-5 h-5 text-[#DFCFA9] shrink-0" />
-                <span>تحميل التطبيق للأندرويد (APK)</span>
-              </a>
+              <div className="flex flex-col gap-2">
+                <a
+                  href={APK_DOWNLOAD_URL}
+                  download="adhkar-muslim.apk"
+                  className="inline-flex items-center justify-center gap-2.5 min-h-[52px] px-6 py-3.5 rounded-2xl bg-[#0E3B2E] hover:bg-[#144C3B] text-[#F7F2E7] border border-[#B89348]/70 font-extrabold text-sm sm:text-base shadow-md transition-all active:scale-[0.99]"
+                >
+                  <Download className="w-5 h-5 text-[#DFCFA9] shrink-0" />
+                  <span>تحميل التطبيق للأندرويد (APK)</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setIosGuideOpen(true)}
+                  className="inline-flex items-center justify-center gap-2.5 min-h-[48px] px-6 py-3 rounded-2xl bg-[#102820] hover:bg-[#173A2E] text-[#DFCFA9] border border-[#B89348]/75 font-extrabold text-sm shadow-md transition-all active:scale-[0.99] cursor-pointer"
+                >
+                  <Smartphone className="w-5 h-5 shrink-0" />
+                  <span>تنزيل للآيفون (iOS)</span>
+                </button>
+              </div>
 
               <button
                 type="button"
@@ -375,14 +387,14 @@ export const LandingView: React.FC<Props> = ({
             <div className="flex items-center justify-between pb-4 border-b border-[#E5DCC6] dark:border-[#1E4739]">
               <div className="flex items-center gap-2.5">
                 <img
-                  src={APP_ICON_URL}
-                  alt="شعار أذكار المسلم"
+                  src="/pwa-192x192.png"
+                  alt="شعار ماجد أذكار وقرآن"
                   referrerPolicy="no-referrer"
                   className="w-9 h-9 rounded-xl object-cover ring-1 ring-[#B89348]/50"
                 />
                 <div>
                   <div className="font-quran text-base font-bold text-[#0E3B2E] dark:text-[#F7F2E7]">
-                    أذكار المسلم
+                    ماجد أذكار وقرآن
                   </div>
                   <div className="text-[11px] text-[#93702C] dark:text-[#DFCFA9]">
                     الانتقال السريع للأقسام
@@ -439,6 +451,56 @@ export const LandingView: React.FC<Props> = ({
               </div>
             </div>
           </aside>
+        </div>
+      )}
+      {iosGuideOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ios-install-title"
+          onClick={() => setIosGuideOpen(false)}
+        >
+          <section
+            className="w-full max-w-md rounded-3xl border border-[#B89348]/45 bg-[#FFFCF5] p-6 text-[#1B2B25] shadow-2xl dark:bg-[#102820] dark:text-[#EDE5D2]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-4 flex items-start justify-between gap-4">
+              <div>
+                <h2 id="ios-install-title" className="text-lg font-extrabold text-[#0E3B2E] dark:text-[#F7F2E7]">
+                  إضافة ماجد إلى الشاشة الرئيسية
+                </h2>
+                <p className="mt-1 text-sm text-[#5C6B63] dark:text-[#9CB0A6]">
+                  افتح هذا الموقع في متصفح Safari على الآيفون:
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIosGuideOpen(false)}
+                aria-label="إغلاق دليل التثبيت"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E5DCC6] text-[#0E3B2E] dark:border-[#1E4739] dark:text-[#DFCFA9]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <ol className="space-y-3 text-sm leading-relaxed">
+              <li className="flex gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0E3B2E] text-xs font-bold text-[#DFCFA9]">١</span>
+                <span>اضغط زر المشاركة <Share2 className="inline h-4 w-4 align-[-3px]" /> أسفل الشاشة (أو أعلى الشاشة).</span>
+              </li>
+              <li className="flex gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0E3B2E] text-xs font-bold text-[#DFCFA9]">٢</span>
+                <span>مرّر القائمة واختر «إضافة إلى الشاشة الرئيسية».</span>
+              </li>
+              <li className="flex gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0E3B2E] text-xs font-bold text-[#DFCFA9]">٣</span>
+                <span>اضغط «إضافة»؛ سيظهر التطبيق على شاشتك الرئيسية.</span>
+              </li>
+            </ol>
+            <p className="mt-4 rounded-xl bg-[#F7F2E7] p-3 text-xs leading-relaxed text-[#5C6B63] dark:bg-[#091914] dark:text-[#9CB0A6]">
+              يجب تنفيذ هذه الخطوات من Safari؛ لا يتوفر خيار الإضافة في بعض المتصفحات الأخرى.
+            </p>
+          </section>
         </div>
       )}
     </div>
