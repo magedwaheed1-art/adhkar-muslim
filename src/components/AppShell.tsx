@@ -164,12 +164,12 @@ export const AppShell: React.FC<Props> = ({
           >
             <img
               src={APP_ICON_URL}
-              alt="أيقونة تطبيق ماجد"
+              alt="أيقونة الماجد أذكار وقرآن"
               referrerPolicy="no-referrer"
               className="w-14 h-14 rounded-2xl object-cover shadow-sm ring-1 ring-[#B89348]/35 group-hover:scale-[1.03] transition-transform"
             />
             <span className="font-quran text-sm font-bold text-[#0E3B2E] dark:text-[#DFCFA9] leading-none mt-0.5">
-              ماجد أذكار وقرآن
+              الماجد أذكار وقرآن
             </span>
           </button>
         </div>
@@ -229,16 +229,16 @@ export const AppShell: React.FC<Props> = ({
               type="button"
               onClick={() => onNavigate('home')}
               className="flex items-center gap-2 shrink-0 cursor-pointer min-w-0"
-              aria-label="ماجد أذكار وقرآن - الرئيسية"
+              aria-label="الماجد أذكار وقرآن - الرئيسية"
             >
               <img
                 src={APP_ICON_URL}
-                alt="شعار ماجد أذكار وقرآن"
+                alt="شعار الماجد أذكار وقرآن"
                 referrerPolicy="no-referrer"
                 className="w-8 h-8 rounded-lg object-cover ring-1 ring-[#B89348]/45 shrink-0"
               />
               <h1 className="text-[15px] sm:text-base font-extrabold text-[#0E3B2E] dark:text-[#F7F2E7] whitespace-nowrap truncate">
-                ماجد أذكار وقرآن
+                الماجد أذكار وقرآن
               </h1>
             </button>
             {subPageTitle && (

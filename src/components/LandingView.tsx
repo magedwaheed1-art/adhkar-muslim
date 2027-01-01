@@ -128,8 +128,8 @@ export const LandingView: React.FC<Props> = ({
 
   const handleShareApp = async () => {
     const shareUrl = `${window.location.origin}${window.location.pathname}`;
-    const message = `تطبيق ماجد أذكار وقرآن — رفيقك اليومي للذكر والقرآن ومواقيت الصلاة بدون إعلانات:\n${shareUrl}`;
-    const res = await shareIslamicText('تطبيق ماجد أذكار وقرآن', message);
+    const message = `تطبيق الماجد أذكار وقرآن — رفيقك اليومي للذكر والقرآن ومواقيت الصلاة بدون إعلانات:\n${shareUrl}`;
+    const res = await shareIslamicText('تطبيق الماجد أذكار وقرآن', message);
     if (res === 'copied') {
       setCopiedShare(true);
       window.setTimeout(() => setCopiedShare(false), 2200);
@@ -149,12 +149,12 @@ export const LandingView: React.FC<Props> = ({
           >
             <img
               src="/pwa-192x192.png"
-              alt="شعار ماجد أذكار وقرآن"
+              alt="شعار الماجد أذكار وقرآن"
               referrerPolicy="no-referrer"
               className="w-10 h-10 rounded-xl object-cover ring-1 ring-[#B89348]/50 shadow-sm shrink-0"
             />
             <span className="font-quran text-lg sm:text-xl font-bold text-[#0E3B2E] dark:text-[#F7F2E7] whitespace-nowrap truncate">
-              ماجد أذكار وقرآن
+              الماجد أذكار وقرآن
             </span>
           </button>
 
@@ -388,13 +388,13 @@ export const LandingView: React.FC<Props> = ({
               <div className="flex items-center gap-2.5">
                 <img
                   src="/pwa-192x192.png"
-                  alt="شعار ماجد أذكار وقرآن"
+                  alt="شعار الماجد أذكار وقرآن"
                   referrerPolicy="no-referrer"
                   className="w-9 h-9 rounded-xl object-cover ring-1 ring-[#B89348]/50"
                 />
                 <div>
                   <div className="font-quran text-base font-bold text-[#0E3B2E] dark:text-[#F7F2E7]">
-                    ماجد أذكار وقرآن
+                    الماجد أذكار وقرآن
                   </div>
                   <div className="text-[11px] text-[#93702C] dark:text-[#DFCFA9]">
                     الانتقال السريع للأقسام

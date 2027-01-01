@@ -28,7 +28,7 @@ jobs:
           npm install --legacy-peer-deps
           npm run build
 
-      - name: Setup Android & Widgets
+      - name: Setup Android App Name & Widgets
         run: |
           npx cap add android
           npx cap sync android
