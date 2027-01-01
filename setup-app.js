@@ -60,12 +60,18 @@ if (!/targetSdkVersion\s+rootProject\.ext\.targetSdkVersion/.test(appBuildGradle
 fs.writeFileSync(appBuildGradlePath, appBuildGradle);
 
 
-// 1. إصلاح الشاشة الكاملة + زر الرجوع خطوة بخطوة
+// 1. إصلاح الشاشة الكاملة + زر الرجوع خطوة بخطوة + إذن المايكروفون
 fs.writeFileSync('android/app/src/main/java/com/maged/adhkarmuslim/MainActivity.java', `package com.maged.adhkarmuslim;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -81,7 +87,21 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FloatingDhikrPlugin.class);
         super.onCreate(savedInstanceState);
 
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, 101);
+        }
+
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().setWebChromeClient(new WebChromeClient() {
+                @Override
+                public void onPermissionRequest(final PermissionRequest request) {
+                    runOnUiThread(() -> request.grant(request.getResources()));
+                }
+            });
+        }
+
         hideSystemUI();
+
 
         getOnBackPressedDispatcher().addCallback(this,
             new OnBackPressedCallback(true) {
@@ -818,6 +838,7 @@ for (const permission of [
   'android.permission.ACCESS_COARSE_LOCATION',
   'android.permission.ACCESS_FINE_LOCATION',
   'android.permission.RECORD_AUDIO',
+    'android.permission.MODIFY_AUDIO_SETTINGS',
   'android.permission.SYSTEM_ALERT_WINDOW',
   'android.permission.FOREGROUND_SERVICE',
   'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
@@ -827,7 +848,6 @@ for (const permission of [
   'android.permission.WAKE_LOCK',
   'android.permission.RECEIVE_BOOT_COMPLETED'
 ]) {
-    if (!manifest.includes(`android:name="${permission}"`)) {
 
     if (!manifest.includes(`android:name="${permission}"`)) {
         manifest = manifest.replace(
