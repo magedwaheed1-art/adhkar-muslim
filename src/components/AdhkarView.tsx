@@ -60,6 +60,8 @@ export const AdhkarView: React.FC<Props> = ({ initialCategoryId = null }) => {
   const [tab, setTab] = useState<'all' | 'favs'>('all');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [activeItemIndex, setActiveItemIndex] = useState<number | null>(null);
+  const [presentationMode, setPresentationMode] = useState<'normal' | 'focus'>('normal');
+  const [focusExit, setFocusExit] = useState<{ key: string; direction: 'left' | 'right' } | null>(null);
   const itemRefs = useRef<Record<string, HTMLElement | null>>({});
 
   const [favs, setFavs] = useState<number[]>(() =>
@@ -171,7 +173,13 @@ export const AdhkarView: React.FC<Props> = ({ initialCategoryId = null }) => {
           break;
         }
       }
-      if (nextIdx !== -1) {
+      if (presentationMode === 'focus') {
+        setFocusExit({ key, direction: itemIndex % 2 === 0 ? 'left' : 'right' });
+        window.setTimeout(() => {
+          setActiveItemIndex(nextIdx);
+          setFocusExit(null);
+        }, 500);
+      } else if (nextIdx !== -1) {
         setActiveItemIndex(nextIdx);
         const nextKey = `${cat.id}:${cat.items[nextIdx].id}`;
         window.setTimeout(() => {
@@ -179,7 +187,7 @@ export const AdhkarView: React.FC<Props> = ({ initialCategoryId = null }) => {
           if (el) {
             el.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
-        }, 160);
+        }, 500);
       }
     } else {
       setActiveItemIndex(itemIndex);
@@ -246,6 +254,34 @@ export const AdhkarView: React.FC<Props> = ({ initialCategoryId = null }) => {
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            <div className="flex rounded-xl bg-[#EDE6D4] dark:bg-[#0D211A] p-0.5">
+              <button
+                type="button"
+                onClick={() => setPresentationMode('normal')}
+                aria-pressed={presentationMode === 'normal'}
+                className={`rounded-lg px-2.5 min-h-9 text-xs font-semibold cursor-pointer ${
+                  presentationMode === 'normal' ? 'bg-[#0E3B2E] text-[#F7F2E7]' : 'text-[#5C6B63] dark:text-[#A6B8AF]'
+                }`}
+              >
+                عادي
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const firstIncomplete = activeCategory.items.findIndex(
+                    (item, index) => (progress.counts[`${activeCategory.id}:${item.id}`] || 0) < item.count
+                  );
+                  setActiveItemIndex(firstIncomplete === -1 ? null : firstIncomplete);
+                  setPresentationMode('focus');
+                }}
+                aria-pressed={presentationMode === 'focus'}
+                className={`rounded-lg px-2.5 min-h-9 text-xs font-semibold cursor-pointer ${
+                  presentationMode === 'focus' ? 'bg-[#0E3B2E] text-[#F7F2E7]' : 'text-[#5C6B63] dark:text-[#A6B8AF]'
+                }`}
+              >
+                تركيز
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => toggleFav(activeCategory.id)}
@@ -292,6 +328,9 @@ export const AdhkarView: React.FC<Props> = ({ initialCategoryId = null }) => {
         <div className="space-y-3">
           {activeCategory.items.map((item, idx) => {
             const key = `${activeCategory.id}:${item.id}`;
+            if (presentationMode === 'focus' && idx !== activeItemIndex && focusExit?.key !== key) {
+              return null;
+            }
             const doneSoFar = progress.counts[key] || 0;
             const remaining = Math.max(0, item.count - doneSoFar);
             const done = remaining === 0;
@@ -303,9 +342,17 @@ export const AdhkarView: React.FC<Props> = ({ initialCategoryId = null }) => {
                 ref={(el) => {
                   itemRefs.current[key] = el;
                 }}
-                className={`rounded-2xl border transition-all overflow-hidden ${
+                className={`scroll-mt-24 rounded-2xl border overflow-hidden transition-all duration-500 ${
+                  presentationMode === 'focus' && focusExit?.key === key
+                    ? focusExit.direction === 'left'
+                      ? '-translate-x-full opacity-0'
+                      : 'translate-x-full opacity-0'
+                    : presentationMode === 'normal' && done
+                    ? 'max-h-0 -mt-3 border-transparent !opacity-0 -translate-y-5'
+                    : 'max-h-[1200px] opacity-100'
+                } ${
                   done
-                    ? 'bg-[#0E3B2E]/6 dark:bg-[#175943]/25 border-[#0E3B2E]/30 dark:border-[#B89348]/40 opacity-85'
+                    ? 'bg-[#0E3B2E]/6 dark:bg-[#175943]/25 border-[#0E3B2E]/30 dark:border-[#B89348]/40'
                     : isActive
                     ? 'bg-[#FFFCF5] dark:bg-[#102820] border-[#B89348] ring-1 ring-[#B89348]/40 shadow-sm'
                     : 'bg-[#FFFCF5] dark:bg-[#102820] border-[#E5DCC6] dark:border-[#1E4739]'
@@ -313,7 +360,9 @@ export const AdhkarView: React.FC<Props> = ({ initialCategoryId = null }) => {
               >
                 <button
                   type="button"
-                  onClick={() => decrementDhikr(activeCategory, idx)}
+                  onClick={() => {
+                    if (presentationMode === 'normal') decrementDhikr(activeCategory, idx);
+                  }}
                   className="w-full p-5 text-right cursor-pointer active:scale-[0.995] transition-transform"
                 >
                   <div className="flex items-center justify-between gap-2 mb-2 text-[11px]">
@@ -332,12 +381,17 @@ export const AdhkarView: React.FC<Props> = ({ initialCategoryId = null }) => {
                   </p>
                 </button>
 
-                <div className="px-4 py-2.5 border-t border-[#E5DCC6]/70 dark:border-[#1E4739] flex items-center justify-between gap-2">
+                <div className={`px-4 py-2.5 border-t border-[#E5DCC6]/70 dark:border-[#1E4739] flex items-center gap-2 ${
+                  presentationMode === 'focus' ? 'justify-center' : 'justify-between'
+                }`}>
                   {/* Decrementing Countdown Button */}
                   <button
                     type="button"
                     onClick={() => decrementDhikr(activeCategory, idx)}
-                    className={`inline-flex items-center gap-2 px-5 min-h-[42px] rounded-xl text-sm font-bold tabular-nums cursor-pointer active:scale-95 transition-transform ${
+                    aria-label={done ? 'الذكر مكتمل' : `تسجيل الذكر، المتبقي ${remaining}`}
+                    className={`inline-flex items-center justify-center gap-2 px-5 min-h-[42px] rounded-xl text-sm font-bold tabular-nums cursor-pointer active:scale-95 transition-transform ${
+                      presentationMode === 'focus' ? 'w-20 h-20 rounded-full text-xl' : ''
+                    } ${
                       done
                         ? 'bg-[#0E3B2E] text-[#DFCFA9]'
                         : 'bg-[#B89348] text-[#08271E] hover:bg-[#DFCFA9]'
@@ -353,32 +407,34 @@ export const AdhkarView: React.FC<Props> = ({ initialCategoryId = null }) => {
                     )}
                   </button>
 
-                  <div className="flex items-center gap-1">
-                    <span className="text-[11px] text-[#5C6B63] dark:text-[#8DA399] ml-1 tabular-nums hidden sm:inline">
-                      المطلوب {toArabicDigits(item.count)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(key, item.text)}
-                      aria-label="نسخ الذكر"
-                      className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 text-[#5C6B63] dark:text-[#DFCFA9] cursor-pointer"
-                    >
-                      {copiedKey === key ? (
-                        <Check className="w-4 h-4 text-emerald-700" />
-                      ) : (
-                        <Copy className="w-4 h-4" />
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleShare(activeCategory.category, item.text)}
-                      aria-label="مشاركة الذكر على واتساب أو أي تطبيق"
-                      className="inline-flex items-center gap-1 px-2.5 h-9 rounded-full hover:bg-black/5 text-[#0E3B2E] dark:text-[#DFCFA9] text-xs font-semibold cursor-pointer"
-                    >
-                      <Share2 className="w-4 h-4" />
-                      <span>مشاركة</span>
-                    </button>
-                  </div>
+                  {presentationMode === 'normal' && (
+                    <div className="flex items-center gap-1">
+                      <span className="text-[11px] text-[#5C6B63] dark:text-[#8DA399] ml-1 tabular-nums hidden sm:inline">
+                        المطلوب {toArabicDigits(item.count)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(key, item.text)}
+                        aria-label="نسخ الذكر"
+                        className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 text-[#5C6B63] dark:text-[#DFCFA9] cursor-pointer"
+                      >
+                        {copiedKey === key ? (
+                          <Check className="w-4 h-4 text-emerald-700" />
+                        ) : (
+                          <Copy className="w-4 h-4" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleShare(activeCategory.category, item.text)}
+                        aria-label="مشاركة الذكر على واتساب أو أي تطبيق"
+                        className="inline-flex items-center gap-1 px-2.5 h-9 rounded-full hover:bg-black/5 text-[#0E3B2E] dark:text-[#DFCFA9] text-xs font-semibold cursor-pointer"
+                      >
+                        <Share2 className="w-4 h-4" />
+                        <span>مشاركة</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </article>
             );
