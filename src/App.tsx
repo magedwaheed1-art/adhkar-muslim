@@ -37,14 +37,14 @@ import islamicStoriesRaw from './data/islamicStories.json';
 import prophetsStoriesRaw from './data/prophetsStories.json';
 import {
   DEFAULT_ADHAN_STORAGE_KEY,
-  playDefaultAdhanAudioWithTone,
-  primeEmbeddedAdhanAudio,
+  playDefaultAdhanAudio,
 } from './lib/adhanAudio';
 import { AudioPlayerProvider, useAudioPlayer } from './lib/audioContext';
 import { AuthSyncProvider, useAuthSync } from './lib/authContext';
 import { CLOUD_APPLIED_EVENT } from './lib/cloudSync';
 import { normalizeReciterId } from './lib/quranApi';
 import { syncMushafDownloadState } from './lib/offlinePrefetch';
+import { setFloatingDhikrEnabled } from './lib/floatingDhikr';
 import {
   isNativeAndroid,
   requestPlatformNotificationPermission,
@@ -57,7 +57,6 @@ import {
   isInsideQuietHours,
   SALAWAT_PHRASE,
   SHORT_REMINDER_ADHKAR,
-  speakAdhanTakbeer,
   speakSalawat,
 } from './lib/speech';
 import {
@@ -260,20 +259,6 @@ function AppContent() {
   }, [settings.mushafQuality]);
 
   useEffect(() => {
-    const prime = () => {
-      window.removeEventListener('pointerdown', prime);
-      window.removeEventListener('keydown', prime);
-      primeEmbeddedAdhanAudio();
-    };
-    window.addEventListener('pointerdown', prime, { once: true });
-    window.addEventListener('keydown', prime, { once: true });
-    return () => {
-      window.removeEventListener('pointerdown', prime);
-      window.removeEventListener('keydown', prime);
-    };
-  }, []);
-
-  useEffect(() => {
     if (!isNativeAndroid()) return;
     const schedule = () => {
       void scheduleAndroidReminders(settings).catch((error) => {
@@ -300,6 +285,13 @@ function AppContent() {
       window.removeEventListener(CLOUD_APPLIED_EVENT, schedule);
     };
   }, [settings]);
+
+  useEffect(() => {
+    if (!isNativeAndroid()) return;
+    void setFloatingDhikrEnabled(settings.dhikrBubbleEnabled).catch((error) => {
+      console.error('Could not synchronize the native floating dhikr service.', error);
+    });
+  }, [settings.dhikrBubbleEnabled]);
 
   // Real Web Notification + Periodic Short Dhikr + Fasting + Salawat Voice Scheduler
   useEffect(() => {
@@ -401,10 +393,8 @@ function AppContent() {
                     const adhanKey = `${getTodayKey()}|adhan_${label}`;
                     if (!sentNotifRef.current.has(adhanKey)) {
                       sentNotifRef.current.add(adhanKey);
-                      void playDefaultAdhanAudioWithTone(settings.notifications.adhanVolume).then((played) => {
-                        if (!played) {
-                          speakAdhanTakbeer(settings.notifications.adhanVolume);
-                        }
+                      void playDefaultAdhanAudio(settings.notifications.adhanVolume).then((played) => {
+                        if (!played) console.warn('Could not play the bundled Adhan recording.');
                       });
                     }
                   }
@@ -582,7 +572,7 @@ function AppContent() {
       }
     >
       <KeepScreenOnManager route={route} forceOn={settings.keepScreenOn} />
-      <DhikrBubble enabled={settings.dhikrBubbleEnabled} />
+      <DhikrBubble enabled={settings.dhikrBubbleEnabled && !isNativeAndroid()} />
       {route === 'landing' ? (
         <LandingView
           settings={settings}

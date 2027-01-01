@@ -19,10 +19,23 @@ export const YASSER_SALAMA_API_BASE =
   `https://api.mp3quran.net/v4/recitations/${YASSER_SALAMA_RECITATION_CODE}/surahs/`;
 const EVERYAYAH_RECITER_PATHS: Partial<Record<ReciterId, string>> = {
   minshawi_murattal: 'Minshawy_Murattal_128kbps',
+  minshawi_mujawwad: 'Minshawy_Mujawwad_192kbps',
   husary_murattal: 'Husary_128kbps',
   husary_muallim: 'Husary_Muallim_128kbps',
+  husary_mujawwad: 'Husary_Mujawwad_128kbps',
   alafasy: 'Alafasy_128kbps',
   maher_almuaiqly: 'Maher_AlMuaiqly_128kbps',
+  abdul_basit_murattal: 'Abdul_Basit_Murattal_192kbps',
+  abdul_basit_mujawwad: 'Abdul_Basit_Mujawwad_128kbps',
+  mustafa_ismail_mujawwad: 'Mustafa_Ismail_48kbps',
+  muhammad_rifaat: 'Muhammad_Rifaat_192kbps',
+  sudais: 'Abdurrahmaan_As-Sudais_192kbps',
+  shuraim: 'Saood_ash-Shuraym_128kbps',
+  ajamy: 'Ahmed_ibn_Ali_al-Ajamy_128kbps',
+  fares_abbad: 'Fares_Abbad_64kbps',
+  nasser_alqatami: 'Nasser_Alqatami_128kbps',
+  yasser_aldossari: 'Yasser_Ad-Dussary_128kbps',
+  saad_alghamdi: 'Ghamadi_40kbps',
 };
 
 export interface AyahTimingMs {
@@ -67,6 +80,15 @@ export const RECITERS: Record<
     cacheName: MINSHAWI_AUDIO_CACHE_NAME,
     fullSurahOnly: false,
   },
+  minshawi_mujawwad: {
+    id: 'minshawi_mujawwad',
+    name: 'الشيخ محمد صديق المنشاوي',
+    shortName: 'المنشاوي (مجود)',
+    style: 'المصحف المجود',
+    subtitle: 'رواية حفص عن عاصم · تلاوة المنشاوي المجودة',
+    cacheName: 'minshawi-mujawwad-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
   husary_murattal: {
     id: 'husary_murattal',
     name: 'الشيخ محمود خليل الحصري',
@@ -85,9 +107,18 @@ export const RECITERS: Record<
     cacheName: 'husary-muallim-ayahs-cache-v1',
     fullSurahOnly: false,
   },
+  husary_mujawwad: {
+    id: 'husary_mujawwad',
+    name: 'الشيخ محمود خليل الحصري',
+    shortName: 'الحصري (مجود)',
+    style: 'المصحف المجود',
+    subtitle: 'رواية حفص عن عاصم · تلاوة الحصري المجودة',
+    cacheName: 'husary-mujawwad-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
   alafasy: {
     id: 'alafasy',
-    name: 'الشيخ مشاري العفاسي',
+    name: 'الشيخ مشاري راشد العفاسي',
     shortName: 'مشاري العفاسي',
     style: 'تلاوة مرتلة',
     subtitle: 'رواية حفص عن عاصم · تلاوة الشيخ مشاري العفاسي',
@@ -103,15 +134,113 @@ export const RECITERS: Record<
     cacheName: 'maher-almuaiqly-ayahs-cache-v1',
     fullSurahOnly: false,
   },
+  abdul_basit_murattal: {
+    id: 'abdul_basit_murattal',
+    name: 'الشيخ عبد الباسط عبد الصمد',
+    shortName: 'عبد الباسط (مرتل)',
+    style: 'المصحف المرتل',
+    subtitle: 'رواية حفص عن عاصم · تلاوة عبد الباسط المرتلة',
+    cacheName: 'abdul-basit-murattal-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
+  abdul_basit_mujawwad: {
+    id: 'abdul_basit_mujawwad',
+    name: 'الشيخ عبد الباسط عبد الصمد',
+    shortName: 'عبد الباسط (مجود)',
+    style: 'المصحف المجود',
+    subtitle: 'رواية حفص عن عاصم · تلاوة عبد الباسط المجودة',
+    cacheName: 'abdul-basit-mujawwad-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
+  mustafa_ismail_mujawwad: {
+    id: 'mustafa_ismail_mujawwad',
+    name: 'الشيخ مصطفى إسماعيل',
+    shortName: 'مصطفى إسماعيل (مجود)',
+    style: 'المصحف المجود',
+    subtitle: 'تلاوة الشيخ مصطفى إسماعيل المجودة',
+    cacheName: 'mustafa-ismail-mujawwad-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
+  muhammad_rifaat: {
+    id: 'muhammad_rifaat',
+    name: 'الشيخ محمد رفعت',
+    shortName: 'محمد رفعت',
+    style: 'تلاوة مجودة',
+    subtitle: 'تلاوة الشيخ محمد رفعت',
+    cacheName: 'muhammad-rifaat-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
+  sudais: {
+    id: 'sudais',
+    name: 'الشيخ عبد الرحمن السديس',
+    shortName: 'عبد الرحمن السديس',
+    style: 'تلاوة مرتلة',
+    subtitle: 'رواية حفص عن عاصم · تلاوة الشيخ عبد الرحمن السديس',
+    cacheName: 'sudais-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
+  shuraim: {
+    id: 'shuraim',
+    name: 'الشيخ سعود الشريم',
+    shortName: 'سعود الشريم',
+    style: 'تلاوة مرتلة',
+    subtitle: 'رواية حفص عن عاصم · تلاوة الشيخ سعود الشريم',
+    cacheName: 'shuraim-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
+  ajamy: {
+    id: 'ajamy',
+    name: 'الشيخ أحمد العجمي',
+    shortName: 'أحمد العجمي',
+    style: 'تلاوة مرتلة',
+    subtitle: 'رواية حفص عن عاصم · تلاوة الشيخ أحمد العجمي',
+    cacheName: 'ajamy-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
+  fares_abbad: {
+    id: 'fares_abbad',
+    name: 'الشيخ فارس عباد',
+    shortName: 'فارس عباد',
+    style: 'تلاوة مرتلة',
+    subtitle: 'رواية حفص عن عاصم · تلاوة الشيخ فارس عباد',
+    cacheName: 'fares-abbad-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
+  nasser_alqatami: {
+    id: 'nasser_alqatami',
+    name: 'الشيخ ناصر القطامي',
+    shortName: 'ناصر القطامي',
+    style: 'تلاوة مرتلة',
+    subtitle: 'رواية حفص عن عاصم · تلاوة الشيخ ناصر القطامي',
+    cacheName: 'nasser-alqatami-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
+  yasser_aldossari: {
+    id: 'yasser_aldossari',
+    name: 'الشيخ ياسر الدوسري',
+    shortName: 'ياسر الدوسري',
+    style: 'تلاوة مرتلة',
+    subtitle: 'رواية حفص عن عاصم · تلاوة الشيخ ياسر الدوسري',
+    cacheName: 'yasser-aldossari-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
+  saad_alghamdi: {
+    id: 'saad_alghamdi',
+    name: 'الشيخ سعد الغامدي',
+    shortName: 'سعد الغامدي',
+    style: 'تلاوة مرتلة',
+    subtitle: 'رواية حفص عن عاصم · تلاوة الشيخ سعد الغامدي',
+    cacheName: 'saad-alghamdi-ayahs-cache-v1',
+    fullSurahOnly: false,
+  },
 };
 
+function isReciterId(id?: string | null): id is ReciterId {
+  return typeof id === 'string' && Object.prototype.hasOwnProperty.call(RECITERS, id);
+}
+
 export function normalizeReciterId(id?: string | null): ReciterId {
-  if (id === 'minshawi_murattal') return 'minshawi_murattal';
-  if (id === 'husary_murattal') return 'husary_murattal';
-  if (id === 'husary_muallim') return 'husary_muallim';
-  if (id === 'alafasy') return 'alafasy';
-  if (id === 'maher_almuaiqly') return 'maher_almuaiqly';
-  return 'yasser-salama';
+  return isReciterId(id) ? id : 'yasser-salama';
 }
 
 export function isFullSurahOnlyReciter(reciter?: string | null): boolean {

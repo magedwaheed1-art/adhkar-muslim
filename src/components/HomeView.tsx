@@ -537,7 +537,6 @@ export const HomeView: React.FC<Props> = ({ settings, onNavigate }) => {
   }, [todayKey]);
 
   const [tasbih, setTasbih] = useState<TasbihState>(() => getInitialTasbihState());
-  const [tasbihScale, setTasbihScale] = useState(1);
 
   const updateTracker = (partial: Partial<DailyTrackerEntry>) => {
     const nextEntry = { ...entry, ...partial, date: todayKey };
@@ -552,14 +551,18 @@ export const HomeView: React.FC<Props> = ({ settings, onNavigate }) => {
   };
 
   const incrementTasbih = () => {
+    const activeCount = tasbih.currentCount + 1;
     saveTasbih({
       ...tasbih,
-      currentCount: tasbih.currentCount + 1,
+      currentCount: activeCount,
       totalLifetime: tasbih.totalLifetime + 1,
       todayCount: tasbih.todayDate === todayKey ? tasbih.todayCount + 1 : 1,
       todayDate: todayKey,
     });
   };
+
+  const activeTasbihPreset =
+    tasbih.presets.find((preset) => preset.id === tasbih.activePresetId) ?? tasbih.presets[0];
 
   const getAdhkarTaskStats = (categoryId: number, markedDone: boolean) => {
     const items = ADHKAR_TASK_ITEMS[categoryId] ?? [];
@@ -1361,39 +1364,6 @@ export const HomeView: React.FC<Props> = ({ settings, onNavigate }) => {
           <button type="button" onClick={() => onNavigate('tracker')} className="text-xs font-bold text-emerald-200 cursor-pointer">
             عرض كل مهام اليوم ({toArabicDigits(allDailyTasks.length)})
           </button>
-
-          <div className="flex items-center gap-2.5">
-            <button type="button" onClick={() => setTasbihScale((value) => Math.max(.85, value - .1))} className="h-8 w-8 rounded-lg border border-white/10 text-xs text-[#C2D2C8] cursor-pointer" aria-label="تصغير عداد التسبيح">A−</button>
-            <button type="button" onClick={() => setTasbihScale((value) => Math.min(1.2, value + .1))} className="h-8 w-8 rounded-lg border border-white/10 text-xs text-[#C2D2C8] cursor-pointer" aria-label="تكبير عداد التسبيح">A+</button>
-            <button type="button" onClick={() => saveTasbih({ ...tasbih, currentCount: 0 })} className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-[#C2D2C8] cursor-pointer" aria-label="تصفير عداد التسبيح">
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
-
-            <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-300/20 bg-[#0D241A]/90 px-3 py-1.5">
-              <button
-                type="button"
-                onClick={() => onNavigate('tasbih')}
-                className="text-right cursor-pointer"
-              >
-                <span className="block text-[10px] font-semibold text-emerald-200/80 leading-none">
-                  السبحة
-                </span>
-                <span className="mt-0.5 block text-2xl font-extrabold leading-none text-emerald-100 tabular-nums">
-                  {toArabicDigits(tasbih.currentCount)}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={incrementTasbih}
-                aria-label="زيادة عداد التسبيح"
-                style={{ transform: `scale(${tasbihScale})` }}
-                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[#B89348]/70 bg-gradient-to-br from-emerald-400 to-emerald-600 text-[#0B2219] shadow-[0_6px_20px_rgba(16,185,129,0.4)] transition hover:brightness-105 active:scale-95 cursor-pointer"
-              >
-                <Plus className="h-7 w-7 stroke-[3]" />
-              </button>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -1493,6 +1463,53 @@ export const HomeView: React.FC<Props> = ({ settings, onNavigate }) => {
             </div>
           </div>
         )}
+      </section>
+
+      <section
+        aria-label="المسبحة الإلكترونية"
+        className="overflow-hidden rounded-[26px] border border-emerald-200/20 bg-gradient-to-br from-[#16372A] via-[#102A20] to-[#0C2119] p-4 shadow-[0_14px_40px_rgba(0,0,0,.16)] sm:p-5"
+      >
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="text-base font-extrabold text-[#F5F5EF]">المسبحة الإلكترونية</h2>
+          <button
+            type="button"
+            onClick={() => onNavigate('tasbih')}
+            className="rounded-xl border border-emerald-200/25 bg-emerald-200/10 px-3 py-1.5 text-xs font-bold text-emerald-100 transition hover:bg-emerald-200/15 cursor-pointer"
+          >
+            للمزيد
+          </button>
+        </div>
+        <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-black/10 px-4 py-4 sm:px-5">
+          <div className="min-w-0 text-right">
+            <p className="text-xs font-semibold text-emerald-200/80">الذكر الحالي</p>
+            <p className="mt-1 text-lg font-bold leading-relaxed text-[#F5F5EF] sm:text-xl">
+              {activeTasbihPreset?.text ?? 'سُبْحَانَ اللَّهِ'}
+            </p>
+            {activeTasbihPreset?.target ? (
+              <p className="mt-1 text-[11px] text-[#A7BCAD]">
+                الهدف: {toArabicDigits(activeTasbihPreset.target)} مرة
+              </p>
+            ) : null}
+          </div>
+          <div className="flex shrink-0 flex-col items-center gap-1">
+            <button
+              type="button"
+              onClick={incrementTasbih}
+              aria-label={`زيادة عداد التسبيح إلى ${toArabicDigits(tasbih.currentCount + 1)}`}
+              className="flex h-[76px] w-[76px] items-center justify-center rounded-full border-[3px] border-[#DFCFA9] bg-[#0E3B2E] text-3xl font-extrabold tabular-nums text-[#F7F2E7] shadow-[0_6px_20px_rgba(16,185,129,0.25)] transition hover:bg-[#175943] active:scale-95 cursor-pointer sm:h-[88px] sm:w-[88px]"
+            >
+              {toArabicDigits(tasbih.currentCount)}
+            </button>
+            <button
+              type="button"
+              onClick={() => saveTasbih({ ...tasbih, currentCount: 0 })}
+              aria-label="تصفير عداد التسبيح"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#B9C9BE] transition hover:bg-white/10 hover:text-white cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
       </section>
 
       <section className="rounded-[26px] border border-white/10 bg-[#10251D] p-4 sm:p-5">
