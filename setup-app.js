@@ -652,6 +652,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.TypedValue;
+import android.content.pm.ServiceInfo;
 import android.view.Gravity;
 import android.view.WindowManager;
 import android.view.View;
@@ -698,8 +699,13 @@ public class FloatingDhikrService extends Service {
     public void onCreate() {
         super.onCreate();
         createNotificationChannel();
-        startForeground(NOTIFICATION_ID, buildNotification());
+        
+    }    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+      startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+    } else {
+      startForeground(NOTIFICATION_ID, buildNotification());
     }
+
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -859,7 +865,7 @@ for (const permission of [
 if (!manifest.includes('FloatingDhikrService')) {
     manifest = manifest.replace(
         '</application>',
-        `<service android:name=".FloatingDhikrService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Displays the user-enabled floating dhikr overlay." /></service></application>`
+            `<service android:name=".FloatingDhikrService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Floating dhikr overlay bubble" /></service></application>`
     );
 }
 const widgetsXml = `<receiver android:name=".TasbihWidget" android:exported="true" android:label="السبحة الإلكترونية"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="com.maged.adhkarmuslim.INC"/><action android:name="com.maged.adhkarmuslim.RST"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/tasbih_info"/></receiver><receiver android:name=".PrayerWidget" android:exported="true" android:label="مواقيت الصلاة"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/prayer_info"/></receiver></application>`;
