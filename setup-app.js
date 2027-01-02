@@ -700,12 +700,12 @@ public class FloatingDhikrService extends Service {
         super.onCreate();
         createNotificationChannel();
         
-    }    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
       startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
     } else {
       startForeground(NOTIFICATION_ID, buildNotification());
     }
-
+}
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
