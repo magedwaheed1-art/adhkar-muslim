@@ -699,13 +699,17 @@ public class FloatingDhikrService extends Service {
     public void onCreate() {
         super.onCreate();
         createNotificationChannel();
-        
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-      startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-    } else {
-      startForeground(NOTIFICATION_ID, buildNotification());
+            startForeground(
+                NOTIFICATION_ID,
+                buildNotification(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            );
+        } else {
+            startForeground(NOTIFICATION_ID, buildNotification());
+        }
     }
-}
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -862,11 +866,34 @@ for (const permission of [
         );
     }
 }
-if (!manifest.includes('FloatingDhikrService')) {
-    manifest = manifest.replace(
-        '</application>',
-            `<service android:name=".FloatingDhikrService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Floating dhikr overlay bubble" /></service></application>`
-    );
+const floatingDhikrService = /<service\b(?=[^>]*android:name=".FloatingDhikrService")[^>]*(?:\/>|>[\s\S]*?<\/service>)/;
+const floatingDhikrServiceXml = `<service android:name=".FloatingDhikrService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Floating dhikr overlay bubble" /></service>`;
+const existingFloatingDhikrService = manifest.match(floatingDhikrService);
+if (existingFloatingDhikrService) {
+    let serviceXml = existingFloatingDhikrService[0];
+    if (/android:foregroundServiceType="[^"]*"/.test(serviceXml)) {
+        serviceXml = serviceXml.replace(
+            /android:foregroundServiceType="[^"]*"/,
+            'android:foregroundServiceType="specialUse"'
+        );
+    } else {
+        serviceXml = serviceXml.replace('<service ', '<service android:foregroundServiceType="specialUse" ');
+    }
+    if (serviceXml.endsWith('/>')) {
+        serviceXml = serviceXml.replace(
+            /\/>$/,
+            '><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Floating dhikr overlay bubble" /></service>'
+        );
+    }
+    if (!serviceXml.includes('android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE')) {
+        serviceXml = serviceXml.replace(
+            '</service>',
+            '<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Floating dhikr overlay bubble" /></service>'
+        );
+    }
+    manifest = manifest.replace(existingFloatingDhikrService[0], serviceXml);
+} else {
+    manifest = manifest.replace('</application>', `${floatingDhikrServiceXml}</application>`);
 }
 const widgetsXml = `<receiver android:name=".TasbihWidget" android:exported="true" android:label="السبحة الإلكترونية"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="com.maged.adhkarmuslim.INC"/><action android:name="com.maged.adhkarmuslim.RST"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/tasbih_info"/></receiver><receiver android:name=".PrayerWidget" android:exported="true" android:label="مواقيت الصلاة"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/prayer_info"/></receiver></application>`;
 

@@ -88,6 +88,7 @@ import { MushafDownloadButton } from './MushafDownloadButton';
 import { MuyassarIndexTab, MuyassarMushafPage } from './MuyassarMushafPage';
 import { TajweedMushafPage } from './TajweedMushafPage';
 import { LiveVoiceRecitation } from './LiveVoiceRecitation';
+import { SurahInfoModal } from './SurahInfoModal';
 
 const surahs = surahsRaw as SurahInfo[];
 const juzs = juzsRaw as JuzInfo[];
@@ -234,6 +235,9 @@ export const MushafView: React.FC<Props> = ({
   const [tasmeeMaskActive, setTasmeeMaskActive] = useState(false);
   const [showVoiceTasmee, setShowVoiceTasmee] = useState(false);
   const [voiceTasmeeStartKey, setVoiceTasmeeStartKey] = useState('');
+  const [showSurahInfo, setShowSurahInfo] = useState(false);
+  const surahLongPressTimerRef = useRef<number | null>(null);
+  const surahLongPressTriggeredRef = useRef(false);
   const [inspectorLoading, setInspectorLoading] = useState(false);
   const [inspectorError, setInspectorError] = useState<string | null>(null);
   const [inspectorNotice, setInspectorNotice] = useState<string | null>(null);
@@ -2640,12 +2644,45 @@ export const MushafView: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => {
+              if (surahLongPressTriggeredRef.current) {
+                surahLongPressTriggeredRef.current = false;
+                return;
+              }
               setShowAudioPanel(false);
               setSearchQuery('');
               setIndexTab('surahs');
               setShowIndex(true);
             }}
+            onPointerDown={() => {
+              if (surahLongPressTimerRef.current !== null) {
+                window.clearTimeout(surahLongPressTimerRef.current);
+              }
+              surahLongPressTriggeredRef.current = false;
+              surahLongPressTimerRef.current = window.setTimeout(() => {
+                surahLongPressTriggeredRef.current = true;
+                setShowSurahInfo(true);
+              }, 500);
+            }}
+            onPointerUp={() => {
+              if (surahLongPressTimerRef.current !== null) {
+                window.clearTimeout(surahLongPressTimerRef.current);
+                surahLongPressTimerRef.current = null;
+              }
+            }}
+            onPointerLeave={() => {
+              if (surahLongPressTimerRef.current !== null) {
+                window.clearTimeout(surahLongPressTimerRef.current);
+                surahLongPressTimerRef.current = null;
+              }
+            }}
+            onPointerCancel={() => {
+              if (surahLongPressTimerRef.current !== null) {
+                window.clearTimeout(surahLongPressTimerRef.current);
+                surahLongPressTimerRef.current = null;
+              }
+            }}
             aria-label="اختيار السورة والانتقال إليها"
+            title="اضغط مطولًا لعرض معلومات السورة"
             className={`font-quran inline-flex items-center gap-1 rounded-lg border px-2.5 py-0.5 text-sm font-bold cursor-pointer transition hover:opacity-90 active:scale-[0.98] ${
               mushafTheme.id === 'night'
                 ? 'border-[#DFCFA9]/30 bg-white/5 text-[#DFCFA9]'
@@ -3449,6 +3486,13 @@ export const MushafView: React.FC<Props> = ({
           ayahs={voiceTasmeeAyahs}
           startAyahKey={voiceTasmeeStartKey}
           onClose={() => setShowVoiceTasmee(false)}
+        />
+      )}
+      {showSurahInfo && (
+        <SurahInfoModal
+          surah={currentSurahInfo}
+          previousSurah={surahs.find((surah) => surah.id === currentSurahInfo.id - 1)}
+          onClose={() => setShowSurahInfo(false)}
         />
       )}
 
