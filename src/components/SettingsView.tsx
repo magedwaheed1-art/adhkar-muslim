@@ -139,9 +139,14 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
     }
   };
 
-  const enableFloatingDhikr = async (enabled: boolean) => {
+    const enableFloatingDhikr = async (enabled: boolean) => {
     try {
       if (enabled) {
+        const notificationsGranted = await requestNotificationPermission();
+        if (!notificationsGranted) {
+          setNotifMessage('يرجى السماح بالإشعارات أولاً لتعمل الفقاعة العائمة في الخلفية.');
+          return;
+        }
         const overlayPermission = await hasFloatingDhikrOverlayPermission();
         if (!overlayPermission) {
           setOverlayPromptOpen(true);
@@ -151,12 +156,12 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
       }
       await setFloatingDhikrEnabled(enabled, settings.dhikrBubbleIntervalMs);
       onUpdateSettings({ ...settings, dhikrBubbleEnabled: enabled });
-      setNotifMessage(enabled ? 'تم تشغيل فقاعة الذكر العائمة.' : 'تم إيقاف فقاعة الذكر العائمة.');
+      setNotifMessage(enabled ? 'تم تفعيل فقاعة الذكر العائمة بنجاح.' : 'تم إيقاف فقاعة الذكر العائمة.');
     } catch (error) {
       console.error('Could not update the native floating dhikr service.', error);
-      setNotifMessage('تعذر تشغيل فقاعة الذكر العائمة. تحقق من إذن الظهور فوق التطبيقات.');
+      setNotifMessage('تعذر تشغيل فقاعة الذكر العائمة. تأكد من تفعيل إذن الظهور فوق التطبيقات.');
     }
-  };
+
 
   const sendTestNotification = async () => {
     try {
