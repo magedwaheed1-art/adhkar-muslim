@@ -5,9 +5,9 @@ import { getDefaultAdhanType } from './adhanAudio';
 import { fetchPrayerTimes } from './prayer';
 import { isInsideQuietHours, SHORT_REMINDER_ADHKAR } from './speech';
 
-const NOTIFICATION_CHANNEL_ID = 'adhkar-reminders-v3';
-const ADHAN_FULL_CHANNEL_ID = 'adhan-offline-full-v3';
-const ADHAN_SHORT_CHANNEL_ID = 'adhan-offline-short-v3';
+const NOTIFICATION_CHANNEL_ID = 'adhkar-reminders-v4';
+const ADHAN_FULL_CHANNEL_ID = 'adhan-offline-full-v4';
+const ADHAN_SHORT_CHANNEL_ID = 'adhan-offline-short-v4';
 const PRAYER_LABELS: [keyof Awaited<ReturnType<typeof fetchPrayerTimes>>['timings'], string][] = [
   ['Fajr', 'الفجر'],
   ['Dhuhr', 'الظهر'],
@@ -49,12 +49,7 @@ export async function requestPlatformNotificationPermission(): Promise<boolean> 
 export async function showPlatformNotification(title: string, body: string): Promise<void> {
   if (Capacitor.isNativePlatform()) {
     if (isNativeAndroid()) {
-      await LocalNotifications.createChannel({
-        id: NOTIFICATION_CHANNEL_ID,
-        name: 'تذكيرات الأذكار والصلاة',
-        importance: 4,
-        vibration: true,
-      });
+      await createAndroidNotificationChannels();
     }
     await LocalNotifications.schedule({
       notifications: [
@@ -62,8 +57,10 @@ export async function showPlatformNotification(title: string, body: string): Pro
           id: 900000 + (Date.now() % 100000),
           title,
           body,
-          schedule: { at: new Date(Date.now() + 1000) },
-          ...(isNativeAndroid() ? { channelId: NOTIFICATION_CHANNEL_ID } : {}),
+          schedule: { at: new Date(Date.now() + 1000), allowWhileIdle: true },
+          ...(isNativeAndroid()
+            ? { channelId: NOTIFICATION_CHANNEL_ID, sound: 'adhan_alert' }
+            : {}),
         },
       ],
     });
@@ -88,6 +85,55 @@ export async function showPlatformNotification(title: string, body: string): Pro
   }
 }
 
+async function createAndroidNotificationChannels(): Promise<void> {
+  await LocalNotifications.createChannel({
+    id: NOTIFICATION_CHANNEL_ID,
+    name: 'تذكيرات الأذكار والصلاة',
+    importance: 5,
+    visibility: 1,
+    vibration: true,
+    sound: 'adhan_alert',
+  });
+  await LocalNotifications.createChannel({
+    id: ADHAN_FULL_CHANNEL_ID,
+    name: 'الأذان الكامل',
+    importance: 5,
+    visibility: 1,
+    vibration: true,
+    sound: 'adhan_full',
+  });
+  await LocalNotifications.createChannel({
+    id: ADHAN_SHORT_CHANNEL_ID,
+    name: 'الأذان المختصر',
+    importance: 5,
+    visibility: 1,
+    vibration: true,
+    sound: 'adhan_short',
+  });
+}
+
+export async function scheduleTestAdhanNotification(title: string, body: string): Promise<void> {
+  if (isNativeAndroid()) await createAndroidNotificationChannels();
+  const channelId =
+    getDefaultAdhanType() === 'short' ? ADHAN_SHORT_CHANNEL_ID : ADHAN_FULL_CHANNEL_ID;
+  await LocalNotifications.schedule({
+    notifications: [
+      {
+        id: 890000 + (Date.now() % 10000),
+        title,
+        body,
+        schedule: { at: new Date(Date.now() + 10000), allowWhileIdle: true },
+        ...(isNativeAndroid()
+          ? {
+              channelId,
+              sound: channelId === ADHAN_SHORT_CHANNEL_ID ? 'adhan_short' : 'adhan_full',
+            }
+          : {}),
+      },
+    ],
+  });
+}
+
 function apiDate(date: Date): string {
   return `${String(date.getDate()).padStart(2, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${date.getFullYear()}`;
 }
@@ -97,23 +143,6 @@ function dateAtTime(date: Date, time: string): Date | null {
   if (!match) return null;
   const result = new Date(date);
   result.setHours(Number(match[1]), Number(match[2]), 0, 0);
-  return result;
-}
-
-function nextDailyAt(time: string): Date | null {
-  const now = new Date();
-  const result = dateAtTime(now, time);
-  if (result && result <= now) result.setDate(result.getDate() + 1);
-  return result;
-}
-
-function nextWeekdayAt(weekday: number, time: string): Date | null {
-  const now = new Date();
-  const result = dateAtTime(now, time);
-  if (!result) return null;
-  const daysUntil = (weekday - now.getDay() + 7) % 7;
-  result.setDate(result.getDate() + daysUntil);
-  if (result <= now) result.setDate(result.getDate() + 7);
   return result;
 }
 
@@ -137,6 +166,8 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
   const permission = await LocalNotifications.checkPermissions();
   if (permission.display !== 'granted') return;
 
+  await createAndroidNotificationChannels();
+
   const pending = await LocalNotifications.getPending();
   const managed = pending.notifications
     .filter(({ id }) => id >= 1 && id < 200000)
@@ -149,7 +180,6 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
     title: string,
     body: string,
     at: Date | null,
-    every?: 'day' | 'week',
     channelId = NOTIFICATION_CHANNEL_ID
   ) => {
     if (!at || at <= new Date()) return;
@@ -157,14 +187,22 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
       id,
       title,
       body,
-             schedule: { at, allowWhileIdle: true },
-           channelId,
-      sound: channelId === ADHAN_FULL_CHANNEL_ID ? 'adhan_full' : channelId === ADHAN_SHORT_CHANNEL_ID ? 'adhan_short' : 'adhan_alert',
+      schedule: { at, allowWhileIdle: true },
+      channelId,
+      sound:
+        channelId === ADHAN_FULL_CHANNEL_ID
+          ? 'adhan_full'
+          : channelId === ADHAN_SHORT_CHANNEL_ID
+          ? 'adhan_short'
+          : 'adhan_alert',
     });
   };
-  const addDaily = (id: number, title: string, body: string, time: string) => {
-    addAt(id, title, body, nextDailyAt(time), 'day');
-  };
+  const dates = Array.from({ length: 7 }, (_, dayIndex) => {
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() + dayIndex);
+    return { date, dayIndex };
+  });
 
   const needsPrayerData =
     (settings.notifications.enabled && settings.notifications.whiteDaysFasting) ||
@@ -172,18 +210,14 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
     settings.notifications.adhanEnabled;
   const prayerDates = needsPrayerData
     ? await Promise.all(
-        Array.from({ length: 7 }, (_, index) => {
-          const date = new Date();
-          date.setDate(date.getDate() + index);
-          return date;
-        }).map(async (date) => {
+        dates.map(async ({ date, dayIndex }) => {
           try {
             const data = await fetchPrayerTimes(settings, date);
-            if (data.sourceDate === apiDate(date)) return { date, data };
+            if (data.sourceDate === apiDate(date)) return { date, dayIndex, data };
             const expectedCityLabel =
               settings.useGps && settings.coords ? 'موقعك الحالي (GPS)' : settings.cityLabel;
             if (data.isCached && data.cityLabel === expectedCityLabel) {
-              return { date, data: { ...data, sourceDate: apiDate(date) } };
+              return { date, dayIndex, data: { ...data, sourceDate: apiDate(date) } };
             }
             return null;
           } catch (error) {
@@ -195,44 +229,61 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
     : [];
 
   if (settings.notifications.enabled) {
-    if (settings.notifications.morningAdhkar) {
-      addDaily(1, 'أذكار للمسلم — أذكار الصباح', 'حان موعد أذكار الصباح وحفظ الله.', settings.notifications.morningTime);
-    }
-    if (settings.notifications.eveningAdhkar) {
-      addDaily(2, 'أذكار للمسلم — أذكار المساء', 'حان موعد أذكار المساء.', settings.notifications.eveningTime);
-    }
-    if (settings.notifications.wird) {
-      addDaily(3, 'أذكار للمسلم — الورد القرآني', 'لا تنسَ قراءة وردك اليومي من القرآن الكريم.', settings.notifications.wirdTime);
-    }
-    if (settings.notifications.fridayKahf) {
-      addAt(
-        4,
-        'أذكار للمسلم — جمعة مباركة',
-        'لا تنسَ قراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ.',
-        nextWeekdayAt(5, '10:00'),
-        'week'
-      );
-    }
-    if (settings.notifications.monThuFasting) {
-      addAt(
-        5,
-        'تذكير بصيام الإثنين',
-        'غدًا الإثنين، سنة نبوية مباركة — لا تنسَ النية والسحور.',
-        nextWeekdayAt(0, '20:00'),
-        'week'
-      );
-      addAt(
-        6,
-        'تذكير بصيام الخميس',
-        'غدًا الخميس، سنة نبوية مباركة — لا تنسَ النية والسحور.',
-        nextWeekdayAt(3, '20:00'),
-        'week'
-      );
-    }
+    dates.forEach(({ date, dayIndex }) => {
+      if (settings.notifications.morningAdhkar) {
+        addAt(
+          10 + dayIndex * 10,
+          'أذكار للمسلم — أذكار الصباح',
+          'حان موعد أذكار الصباح وحفظ الله.',
+          dateAtTime(date, settings.notifications.morningTime)
+        );
+      }
+      if (settings.notifications.eveningAdhkar) {
+        addAt(
+          11 + dayIndex * 10,
+          'أذكار للمسلم — أذكار المساء',
+          'حان موعد أذكار المساء.',
+          dateAtTime(date, settings.notifications.eveningTime)
+        );
+      }
+      if (settings.notifications.wird) {
+        addAt(
+          12 + dayIndex * 10,
+          'أذكار للمسلم — الورد القرآني',
+          'لا تنسَ قراءة وردك اليومي من القرآن الكريم.',
+          dateAtTime(date, settings.notifications.wirdTime)
+        );
+      }
+      if (settings.notifications.fridayKahf && date.getDay() === 5) {
+        addAt(
+          13 + dayIndex * 10,
+          'أذكار للمسلم — جمعة مباركة',
+          'لا تنسَ قراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ.',
+          dateAtTime(date, '10:00')
+        );
+      }
+      if (settings.notifications.monThuFasting && date.getDay() === 0) {
+        addAt(
+          14 + dayIndex * 10,
+          'تذكير بصيام الإثنين',
+          'غدًا الإثنين، سنة نبوية مباركة — لا تنسَ النية والسحور.',
+          dateAtTime(date, '20:00')
+        );
+      }
+      if (settings.notifications.monThuFasting && date.getDay() === 3) {
+        addAt(
+          15 + dayIndex * 10,
+          'تذكير بصيام الخميس',
+          'غدًا الخميس، سنة نبوية مباركة — لا تنسَ النية والسحور.',
+          dateAtTime(date, '20:00')
+        );
+      }
+    });
     if (settings.notifications.dhikrReminderEnabled) {
       const intervalMinutes = Math.max(1, settings.notifications.dhikrIntervalMinutes);
-      const horizon = Date.now() + 24 * 60 * 60 * 1000;
-      let at = new Date(Date.now() + intervalMinutes * 60 * 1000);
+      const now = Date.now();
+      const horizon = now + 7 * 24 * 60 * 60 * 1000;
+      let at = new Date(now + intervalMinutes * 60 * 1000);
       let index = 0;
       while (at.getTime() <= horizon) {
         if (
@@ -245,6 +296,7 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
             body: SHORT_REMINDER_ADHKAR[index % SHORT_REMINDER_ADHKAR.length],
             schedule: { at, allowWhileIdle: true },
             channelId: NOTIFICATION_CHANNEL_ID,
+            sound: 'adhan_alert',
           });
         }
         at = new Date(at.getTime() + intervalMinutes * 60 * 1000);
@@ -257,7 +309,7 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
     prayerDates.forEach((entry) => {
       if (entry && Number(entry.data.hijriDay) === 12) {
         addAt(
-          20 + entry.date.getDate(),
+          1000 + entry.dayIndex,
           'تذكير بصيام الأيام القمرية',
           'غدًا تبدأ الأيام البيض (١٣ و١٤ و١٥ من الشهر الهجري) — صيام ثلاثة أيام كصيام الدهر.',
           dateAtTime(entry.date, '20:00')
@@ -275,40 +327,16 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
       PRAYER_LABELS.forEach(([key, label], prayerIndex) => {
         const at = dateAtTime(entry.date, entry.data.timings[key]);
         addAt(
-          1000 + dayIndex * PRAYER_LABELS.length + prayerIndex,
+          5000 + dayIndex * PRAYER_LABELS.length + prayerIndex,
           settings.notifications.adhanEnabled ? `الأذان — صلاة ${label}` : `حان وقت صلاة ${label}`,
           `حسب توقيت ${entry.data.cityLabel}`,
           at,
-          undefined,
           settings.notifications.adhanEnabled ? adhanChannelId : NOTIFICATION_CHANNEL_ID
         );
       });
     });
   }
 
-  await LocalNotifications.createChannel({
-    id: NOTIFICATION_CHANNEL_ID,
-    name: 'تذكيرات الأذكار والصلاة',
-    importance: 5,
-    vibration: true,
-    sound: 'adhan_alert',
-  });
-  if (settings.notifications.adhanEnabled) {
-    await LocalNotifications.createChannel({
-      id: ADHAN_FULL_CHANNEL_ID,
-      name: 'الأذان الكامل',
-      importance: 5,
-      vibration: true,
-      sound: 'adhan_full',
-    });
-    await LocalNotifications.createChannel({
-      id: ADHAN_SHORT_CHANNEL_ID,
-      name: 'الأذان المختصر',
-      importance: 5,
-      vibration: true,
-      sound: 'adhan_short',
-    });
-  }
   if (notifications.length) {
     const result = await LocalNotifications.schedule({ notifications });
     if (result.warning) {

@@ -23,7 +23,9 @@ import {
 } from '../lib/floatingDhikr';
 import {
   getPlatformNotificationPermission,
+  isNativeAndroid,
   requestPlatformNotificationPermission,
+  scheduleTestAdhanNotification,
   showPlatformNotification,
 } from '../lib/platformNotifications';
 import { DHIKR_BUBBLE_PREVIEW_EVENT } from './DhikrBubble';
@@ -170,8 +172,16 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
         await requestNotificationPermission();
         return;
       }
-      await showPlatformNotification('أذكار للمسلم — تذكير بالذكر', SHORT_REMINDER_ADHKAR[0]);
-      setNotifMessage('تم إرسال إشعار الذكر التجريبي.');
+      if (isNativeAndroid()) {
+        await scheduleTestAdhanNotification(
+          'أذكار للمسلم — اختبار الأذان',
+          'هذا اختبار لصوت الأذان المجدول.'
+        );
+        setNotifMessage('سيصل اختبار الأذان بعد ١٠ ثوانٍ؛ يمكنك قفل الشاشة للتحقق.');
+      } else {
+        await showPlatformNotification('أذكار للمسلم — تذكير بالذكر', SHORT_REMINDER_ADHKAR[0]);
+        setNotifMessage('تم إرسال إشعار الذكر التجريبي.');
+      }
     } catch (error) {
       console.error('Could not send a test notification.', error);
       setNotifMessage('تعذر إرسال الإشعار على هذا الجهاز حاليًا.');

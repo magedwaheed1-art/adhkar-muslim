@@ -102,31 +102,23 @@ export function normalizeRecitationWord(word: string): string {
     .replace(/[^\u0621-\u064A]/gu, '');
 }
 
-function differsByAtMostOneCharacter(left: string, right: string): boolean {
-  if (Math.abs(left.length - right.length) > 1) return false;
-  let leftIndex = 0;
-  let rightIndex = 0;
-  let differences = 0;
-
-  while (leftIndex < left.length && rightIndex < right.length) {
-    if (left[leftIndex] === right[rightIndex]) {
-      leftIndex += 1;
-      rightIndex += 1;
-      continue;
-    }
-
-    differences += 1;
-    if (differences > 1) return false;
-    if (left.length > right.length) leftIndex += 1;
-    else if (right.length > left.length) rightIndex += 1;
-    else {
-      leftIndex += 1;
-      rightIndex += 1;
+function wordSimilarity(left: string, right: string): number {
+  if (!left || !right) return 0;
+  const previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let leftIndex = 1; leftIndex <= left.length; leftIndex += 1) {
+    let diagonal = previous[0];
+    previous[0] = leftIndex;
+    for (let rightIndex = 1; rightIndex <= right.length; rightIndex += 1) {
+      const above = previous[rightIndex];
+      previous[rightIndex] = Math.min(
+        previous[rightIndex] + 1,
+        previous[rightIndex - 1] + 1,
+        diagonal + (left[leftIndex - 1] === right[rightIndex - 1] ? 0 : 1)
+      );
+      diagonal = above;
     }
   }
-
-  if (leftIndex < left.length || rightIndex < right.length) differences += 1;
-  return differences <= 1;
+  return 1 - previous[right.length] / Math.max(left.length, right.length);
 }
 
 function stopSpeechRecognition(recognition: SpeechRecognitionLike): void {
@@ -171,7 +163,18 @@ const getAudioContextConstructor = (): typeof AudioContext | undefined =>
 
 export const LiveVoiceRecitation: React.FC<Props> = ({ page, ayahs, startAyahKey, onClose }) => {
   const verses = useMemo(() => buildVerseGroups(ayahs), [ayahs, page]);
-  const words = useMemo(() => verses.flatMap((verse) => verse.words), [verses]);
+  const [rangeStartKey, setRangeStartKey] = useState(startAyahKey);
+  const [rangeEndKey, setRangeEndKey] = useState('');
+  const selectedStartIndex = verses.findIndex((verse) => verse.key === rangeStartKey);
+  const selectedEndIndex = verses.findIndex((verse) => verse.key === rangeEndKey);
+  const safeStartIndex = selectedStartIndex >= 0 ? selectedStartIndex : 0;
+  const safeEndIndex =
+    selectedEndIndex >= safeStartIndex ? selectedEndIndex : Math.max(safeStartIndex, verses.length - 1);
+  const sessionVerses = useMemo(
+    () => verses.slice(safeStartIndex, safeEndIndex + 1),
+    [safeEndIndex, safeStartIndex, verses]
+  );
+  const words = useMemo(() => sessionVerses.flatMap((verse) => verse.words), [sessionVerses]);
   const [isRecording, setIsRecording] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -188,7 +191,7 @@ export const LiveVoiceRecitation: React.FC<Props> = ({ page, ayahs, startAyahKey
   const activeRef = useRef(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const consumedWordsRef = useRef(new Map<number, number>());
-  const pendingSpeechRef = useRef<Array<{ index: number; transcript: string }>>([]);
+  const pendingSpeechRef = useRef<Array<{ index: number; transcript: string; isFinal: boolean }>>([]);
   const interimTimerRef = useRef<number | null>(null);
   const hesitationTimerRef = useRef<number | null>(null);
   const restartTimerRef = useRef<number | null>(null);
@@ -200,6 +203,15 @@ export const LiveVoiceRecitation: React.FC<Props> = ({ page, ayahs, startAyahKey
   const lastScrolledPageRef = useRef(page);
   currentIndexRef.current = currentIndex;
   revealedIndicesRef.current = revealedIndices;
+
+  useEffect(() => {
+    if (!verses.length) return;
+    const startKey = verses.some((verse) => verse.key === startAyahKey)
+      ? startAyahKey
+      : verses[0].key;
+    setRangeStartKey(startKey);
+    setRangeEndKey(verses[verses.length - 1].key);
+  }, [page, startAyahKey, verses]);
 
   const reportAlert = useCallback((index: number) => {
     if (alertedIndicesRef.current.has(index)) return;
@@ -331,8 +343,8 @@ export const LiveVoiceRecitation: React.FC<Props> = ({ page, ayahs, startAyahKey
   );
 
   const processSpeech = useCallback(
-    (chunks: Array<{ index: number; transcript: string }>) => {
-      chunks.forEach(({ index, transcript }) => {
+    (chunks: Array<{ index: number; transcript: string; isFinal: boolean }>) => {
+      chunks.forEach(({ index, transcript, isFinal }) => {
         const spokenWords = transcript
           .split(/\s+/u)
           .map(normalizeRecitationWord)
@@ -344,12 +356,18 @@ export const LiveVoiceRecitation: React.FC<Props> = ({ page, ayahs, startAyahKey
           const expectedWord = words[currentIndexRef.current].normalized;
           const matches =
             spokenWord === expectedWord ||
-            (expectedWord.length >= 4 && differsByAtMostOneCharacter(spokenWord, expectedWord));
+            wordSimilarity(spokenWord, expectedWord) >= 0.6;
 
           if (!matches) {
             setErrorIndex(currentIndexRef.current);
             setHesitationIndex(null);
             reportAlert(currentIndexRef.current);
+            if (isFinal) {
+              consumed += 1;
+              consumedWordsRef.current.set(index, consumed);
+              advanceWord(false);
+              continue;
+            }
             break;
           }
 
@@ -373,10 +391,9 @@ export const LiveVoiceRecitation: React.FC<Props> = ({ page, ayahs, startAyahKey
       return;
     }
 
-    let startIndex = words.findIndex((word) => {
-      const verse = verses.find((group) => group.words.includes(word));
-      return verse?.key === startAyahKey;
-    });
+    let startIndex = words.findIndex((word) =>
+      sessionVerses.find((verse) => verse.words.includes(word))?.key === rangeStartKey
+    );
     if (startIndex < 0) startIndex = 0;
 
     currentIndexRef.current = startIndex;
@@ -431,6 +448,7 @@ export const LiveVoiceRecitation: React.FC<Props> = ({ page, ayahs, startAyahKey
         pendingSpeechRef.current = interimChunks.map(({ index, transcript }) => ({
           index,
           transcript,
+          isFinal: false,
         }));
         if (interimTimerRef.current !== null) return;
         interimTimerRef.current = window.setTimeout(() => {
@@ -473,7 +491,7 @@ export const LiveVoiceRecitation: React.FC<Props> = ({ page, ayahs, startAyahKey
       setErrorMessage('تعذر بدء الميكروفون. تحقق من إذن التسجيل الصوتي في المتصفح.');
       stopRecording();
     }
-  }, [processSpeech, resetHesitationTimer, startAyahKey, stopRecording, verses, words]);
+  }, [processSpeech, rangeStartKey, resetHesitationTimer, sessionVerses, stopRecording, words]);
 
   useEffect(() => {
     const currentVerseIndex = words[currentIndex]?.verseIndex;
@@ -528,19 +546,20 @@ export const LiveVoiceRecitation: React.FC<Props> = ({ page, ayahs, startAyahKey
             <Mic className="h-4 w-4" />
             <span>التسميع بالصوت</span>
           </div>
-          <div className="text-[10px] text-white/75">صفحة {toArabicDigits(page)} · من أعلى الصفحة إلى آخرها</div>
+          <div className="text-[10px] text-white/75">
+            صفحة {toArabicDigits(page)} · من آية {toArabicDigits(verses[safeStartIndex]?.ayahNumber || 1)} إلى{' '}
+            {toArabicDigits(verses[safeEndIndex]?.ayahNumber || 1)}
+          </div>
         </div>
         <div className="flex items-center gap-1.5">
-          {accuracy === null && (
+          {isRecording && (
             <button
               type="button"
-              onClick={isRecording ? stopRecording : startRecording}
-              className={`inline-flex min-h-8 items-center gap-1 rounded-full px-3 text-[11px] font-bold ${
-                isRecording ? 'bg-red-100 text-red-800' : 'bg-[#B89348] text-[#08271E]'
-              }`}
+              onClick={stopRecording}
+              className="inline-flex min-h-8 items-center gap-1 rounded-full bg-red-100 px-3 text-[11px] font-bold text-red-800"
             >
-              {isRecording ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-              {isRecording ? 'إيقاف' : 'ابدأ التسميع'}
+              <MicOff className="h-3.5 w-3.5" />
+              إيقاف
             </button>
           )}
           <button
@@ -553,6 +572,53 @@ export const LiveVoiceRecitation: React.FC<Props> = ({ page, ayahs, startAyahKey
           </button>
         </div>
       </header>
+
+      {!isRecording && accuracy === null && verses.length > 0 && (
+        <section className="shrink-0 border-b border-[#B89348]/30 bg-[#F7F2E7] px-3 py-2 dark:bg-[#102820]" dir="rtl">
+          <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+            <label className="min-w-0 text-[10px] font-semibold text-[#5C6B63] dark:text-[#C8D3CD]">
+              من آية
+              <select
+                value={verses[safeStartIndex]?.key || ''}
+                onChange={(event) => {
+                  setRangeStartKey(event.target.value);
+                  const nextStart = verses.findIndex((verse) => verse.key === event.target.value);
+                  if (nextStart > safeEndIndex) setRangeEndKey(event.target.value);
+                }}
+                className="mt-1 block h-9 w-full rounded-lg border border-[#B89348]/35 bg-white px-2 text-xs font-bold text-[#0E3B2E] dark:bg-[#091914] dark:text-[#F7F2E7]"
+              >
+                {verses.map((verse) => (
+                  <option key={`from-${verse.key}`} value={verse.key}>
+                    {verse.surahName} · {toArabicDigits(verse.ayahNumber)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="min-w-0 text-[10px] font-semibold text-[#5C6B63] dark:text-[#C8D3CD]">
+              إلى آية
+              <select
+                value={verses[safeEndIndex]?.key || ''}
+                onChange={(event) => setRangeEndKey(event.target.value)}
+                className="mt-1 block h-9 w-full rounded-lg border border-[#B89348]/35 bg-white px-2 text-xs font-bold text-[#0E3B2E] dark:bg-[#091914] dark:text-[#F7F2E7]"
+              >
+                {verses.slice(safeStartIndex).map((verse) => (
+                  <option key={`to-${verse.key}`} value={verse.key}>
+                    {verse.surahName} · {toArabicDigits(verse.ayahNumber)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={startRecording}
+              className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#B89348] px-3 text-[11px] font-bold text-[#08271E]"
+            >
+              <Mic className="h-3.5 w-3.5" />
+              ابدأ
+            </button>
+          </div>
+        </section>
+      )}
 
       {errorMessage && (
         <div role="status" className="shrink-0 bg-amber-50 px-3 py-2 text-center text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
@@ -568,12 +634,12 @@ export const LiveVoiceRecitation: React.FC<Props> = ({ page, ayahs, startAyahKey
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3" dir="rtl">
-        {verses.length === 0 ? (
+        {sessionVerses.length === 0 ? (
           <p className="py-8 text-center text-sm text-[#5C6B63] dark:text-[#C8D3CD]">
             جاري تحميل نص الصفحة...
           </p>
         ) : (
-          verses.map((verse) => (
+          sessionVerses.map((verse) => (
             <article
               key={verse.key}
               ref={(element) => {

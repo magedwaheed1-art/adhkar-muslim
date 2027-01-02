@@ -783,6 +783,21 @@ export const MushafBottomBar: React.FC<Props> = ({
                 )}
               </div>
 
+              <button
+                type="button"
+                onClick={onToggleVoiceTasmee}
+                aria-label={voiceTasmeeOpen ? 'إغلاق التسميع بالصوت' : 'فتح التسميع بالصوت'}
+                aria-pressed={voiceTasmeeOpen}
+                title="التسميع بالصوت"
+                className={`w-7 h-7 rounded-full flex items-center justify-center cursor-pointer ${
+                  voiceTasmeeOpen
+                    ? 'bg-[#B89348] text-[#08271E]'
+                    : 'bg-white/10 text-[#DFCFA9] hover:bg-white/20'
+                }`}
+              >
+                <Mic className="w-3.5 h-3.5" />
+              </button>
+
               <div className="flex items-center gap-0.5 bg-white/10 rounded-full px-1 py-0.5">
                 <button
                   type="button"
@@ -1006,29 +1021,7 @@ export const MushafBottomBar: React.FC<Props> = ({
             </button>
           </div>
 
-          {/* 4. التسميع بالصوت */}
-          <button
-            type="button"
-            onClick={onToggleVoiceTasmee}
-            aria-label={voiceTasmeeOpen ? 'إغلاق التسميع بالصوت' : 'فتح التسميع بالصوت'}
-            aria-pressed={voiceTasmeeOpen}
-            className={`flex flex-col items-center justify-center gap-0.5 h-full cursor-pointer transition-colors ${
-              voiceTasmeeOpen ? 'text-[#DFCFA9]' : 'text-[#F7F2E7]/90 hover:text-[#DFCFA9]'
-            }`}
-          >
-            <div
-              className={`w-6 h-6 rounded-full flex items-center justify-center ${
-                voiceTasmeeOpen ? 'bg-[#B89348] text-[#08271E]' : ''
-              }`}
-            >
-              <Mic className="w-4 h-4" />
-            </div>
-            <span className="text-[9px] font-semibold leading-none whitespace-nowrap">
-              صوت
-            </span>
-          </button>
-
-          {/* 5. تسميع (إخفاء الآيات لاختبار الحفظ) */}
+          {/* 4. تسميع (إخفاء الآيات لاختبار الحفظ) */}
           <button
             type="button"
             onClick={onToggleTasmee}
