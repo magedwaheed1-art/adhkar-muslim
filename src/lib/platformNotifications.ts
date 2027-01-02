@@ -5,9 +5,9 @@ import { getDefaultAdhanType } from './adhanAudio';
 import { fetchPrayerTimes } from './prayer';
 import { isInsideQuietHours, SHORT_REMINDER_ADHKAR } from './speech';
 
-const NOTIFICATION_CHANNEL_ID = 'adhkar-reminders-v2';
-const ADHAN_FULL_CHANNEL_ID = 'adhan-offline-full-v2';
-const ADHAN_SHORT_CHANNEL_ID = 'adhan-offline-short-v2';
+const NOTIFICATION_CHANNEL_ID = 'adhkar-reminders-v3';
+const ADHAN_FULL_CHANNEL_ID = 'adhan-offline-full-v3';
+const ADHAN_SHORT_CHANNEL_ID = 'adhan-offline-short-v3';
 const PRAYER_LABELS: [keyof Awaited<ReturnType<typeof fetchPrayerTimes>>['timings'], string][] = [
   ['Fajr', 'الفجر'],
   ['Dhuhr', 'الظهر'],
@@ -288,24 +288,24 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
   await LocalNotifications.createChannel({
     id: NOTIFICATION_CHANNEL_ID,
     name: 'تذكيرات الأذكار والصلاة',
-    importance: 4,
+    importance: 5,
     vibration: true,
-    sound: 'adhan_alert.wav',
+    sound: 'adhan_alert',
   });
   if (settings.notifications.adhanEnabled) {
     await LocalNotifications.createChannel({
       id: ADHAN_FULL_CHANNEL_ID,
       name: 'الأذان الكامل',
-      importance: 4,
+      importance: 5,
       vibration: true,
-      sound: 'adhan_full.mp3',
+      sound: 'adhan_full',
     });
     await LocalNotifications.createChannel({
       id: ADHAN_SHORT_CHANNEL_ID,
       name: 'الأذان المختصر',
-      importance: 4,
+      importance: 5,
       vibration: true,
-      sound: 'adhan_short.mp3',
+      sound: 'adhan_short',
     });
   }
   if (notifications.length) {
