@@ -158,7 +158,8 @@ export async function scheduleAndroidReminders(settings: AppSettings): Promise<v
       title,
       body,
       schedule: { at, ...(every ? { every } : {}), allowWhileIdle: true },
-      channelId,
+            channelId,
+      sound: channelId === ADHAN_FULL_CHANNEL_ID ? 'adhan_full' : channelId === ADHAN_SHORT_CHANNEL_ID ? 'adhan_short' : 'adhan_alert',
     });
   };
   const addDaily = (id: number, title: string, body: string, time: string) => {
