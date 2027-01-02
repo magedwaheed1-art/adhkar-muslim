@@ -161,6 +161,7 @@ export const SettingsView: React.FC<Props> = ({ settings, onUpdateSettings, onOp
       console.error('Could not update the native floating dhikr service.', error);
       setNotifMessage('تعذر تشغيل فقاعة الذكر العائمة. تأكد من تفعيل إذن الظهور فوق التطبيقات.');
     }
+  };
 
 
   const sendTestNotification = async () => {
