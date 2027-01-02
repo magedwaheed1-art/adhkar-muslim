@@ -42,7 +42,7 @@ let variablesGradle = fs.readFileSync(variablesGradlePath, 'utf8');
 if (!/targetSdkVersion\s*=\s*\d+/.test(variablesGradle)) {
     throw new Error(`targetSdkVersion was not found in ${variablesGradlePath}`);
 }
-variablesGradle = variablesGradle.replace(/targetSdkVersion\s*=\s*\d+/, 'targetSdkVersion = 36');
+variablesGradle = variablesGradle.replace(/targetSdkVersion\s*=\s*\d+/, 'targetSdkVersion = 33');
 fs.writeFileSync(variablesGradlePath, variablesGradle);
 
 const appBuildGradlePath = 'android/app/build.gradle';
